@@ -1,5 +1,6 @@
 const reports=['volume','institutions','countries','fields']
 let report=Math.max(0,reports.indexOf(new URL(location.href).searchParams.get('report')))
+let institutionSize=1000
 let rankFilters=[],ranking=[],rankPage=0,rankQuery='',rankFull=false
 const regionName=c=>countries[L('ko','en')].of(c)
 const pct=(n,d)=>!d?'—':n&&n/d<0.0005?'&lt;0.1%':(100*n/d).toFixed(1)+'%'
@@ -130,11 +131,24 @@ function showRanks(rows,full){
  const placeholder=report===1?L('기관명 검색','Find institution'):L('국가명 또는 코드 검색','Find country or code')
  $('rankBody').innerHTML='<div class="rank-tools"><input type="search" class="select-input" id="rankFind" aria-label="'+placeholder+'" placeholder="'+placeholder+'"><span>'+L('이름을 누르면 목록, 추이를 누르면 연도별 통계가 열립니다.','Select a name for the feed or Trend for annual totals.')+'</span></div><div class="rank-key">'+axis().map((g,i)=>'<span><i style="background:'+g[2]+'"></i>'+axisName(i)+'</span>').join('')+'</div><div id="rankTable"></div>'
  $('rankFind').value=rankQuery
+ if(report===1){
+  const size=document.createElement('select')
+  size.id='institutionSize'
+  size.className='select-input compact'
+  size.setAttribute('aria-label',L('페이지당 기관 수','Institutions per page'))
+  for(const n of [20,50,100,500,1000]){
+   size.add(new Option(number(n)+L('개씩 보기',' per page'),n))
+  }
+  size.value=institutionSize
+  size.onchange=()=>{institutionSize=Number(size.value);rankPage=0;draw()}
+  $('rankFind').after(size)
+ }
  function draw(){
   const q=rankQuery.toLowerCase().trim()
   const filtered=list.filter(e=>!q||[e.label,...e.codes,...e.codes.map(c=>countries.en.of(c)),...e.codes.map(c=>countries.ko.of(c))].join(' ').toLowerCase().includes(q))
-  const pages=Math.ceil(filtered.length/20)
-  const slice=filtered.slice(rankPage*20,rankPage*20+20)
+  const size=report===1?institutionSize:20
+  const pages=Math.ceil(filtered.length/size)
+  const slice=filtered.slice(rankPage*size,(rankPage+1)*size)
   const head=[L('순위','Rank'),report===1?L('기관','Institution'):L('국가·지역','Country / region'),full?L('공지','Notices'):L('논문','Papers'),L('참여 비율','Share'),L('분야 구성','Research mix'),L('국제 공동','Intl.'),L('상세','Explore')]
   const body=slice.map(e=>{
    const mix=e.by.map((v,i)=>{
