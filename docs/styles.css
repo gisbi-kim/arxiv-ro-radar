@@ -651,3 +651,39 @@ body.drawer-open .feed-main { padding-right: min(560px, 46vw); transition: paddi
   .card.span-2 { grid-column: span 1; }
   .kpi-strip { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* Annual and monthly collection history */
+#annual{padding:14px 20px 20px;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums}
+.year-head,.year-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.year-head{flex-wrap:wrap;gap:4px}
+#annual p,.year-row small,.matrix small{font-size:11.5px;color:var(--text-dim)}
+#annual>p{margin-bottom:10px}
+.year-row{padding:6px 0}
+.year-row button,.matrix button{background:transparent}
+.period{text-align:left;width:92px}
+.period strong{font-size:14px}
+.period small{display:block;white-space:nowrap}
+.year-total{font-weight:600;text-align:right;min-width:98px}
+.track{flex:1;background:var(--subtle-fill);border-radius:5px;overflow:hidden}
+.stack{display:flex;height:24px}
+.stack button{min-width:0}
+.stack button:hover,.stack button:focus-visible{box-shadow:inset 0 0 0 2px var(--text);filter:brightness(1.15)}
+.matrix{overflow:auto;margin-top:5px;border:1px solid var(--border);border-radius:8px}
+.matrix table{width:100%;border-collapse:collapse;white-space:nowrap}
+.matrix th,.matrix td{text-align:right;padding:5px 12px;font-size:12px;border-bottom:1px solid var(--row-border)}
+.matrix th:first-child{text-align:left;position:sticky;left:0;background:var(--surface);font-weight:500}
+.matrix thead th,.matrix thead th:first-child{background:var(--table-head-bg)}
+.matrix i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:7px}
+.matrix small{display:inline-block;min-width:54px}
+.matrix tr:hover{background:var(--surface-hover)}
+.matrix button:hover,.period:hover,.year-total:hover{color:var(--sky);text-decoration:underline}
+@media(max-width:700px){
+ #annual{padding:10px}
+ .year-row{gap:6px}
+ .year-total{font-size:12px;min-width:70px}
+ .period{width:80px}
+ .period small{font-size:10px}
+ .matrix th,.matrix td{padding:5px;font-size:11px}
+ .matrix small{display:block;min-width:45px;font-size:10px}
+ .matrix i{margin-right:4px}
+}
