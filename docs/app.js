@@ -77,9 +77,26 @@ const announcementTypes=[
  ['replace','수정본','로봇공학이 주 분야인 기존 논문의 새 버전입니다.','Revision','A new version of a paper whose primary category is Robotics.'],
  ['replace-cross','교차 등록 논문의 수정본','로봇공학에 교차 등록된 논문의 새 버전입니다.','Cross-listed revision','A new version of a paper cross-listed in Robotics from another field.']
 ]
+function helpHeader(title){
+ return '<div class="rail-header"><h2 id="typeTitle">'+title+'</h2><button class="btn" autofocus aria-label="'+L('닫기','Close')+'" onclick="this.closest(&quot;dialog&quot;).close()">✕</button></div>'
+}
+function showScopeHelp(full){
+ const dialog=$('typeHelp')
+ const selected='<span>'+L('현재 선택','Selected')+'</span>'
+ const latest=L('논문별 최신','Latest per ID')
+ const notices=L('전체 공지','All notices')
+ dialog.innerHTML=helpHeader(L('논문 수와 공지 수는 왜 다른가요?','Why are the counts different?'))+
+  '<dl><dt>'+latest+' · '+number(data.latest.total)+L('편',' papers')+(!full?selected:'')+'</dt><dd>'+
+  L('같은 arXiv ID의 논문은 수집한 버전 중 가장 최신 버전만 한 번 셉니다. 피드에서 논문을 찾아볼 때 쓰는 기본 설정입니다.','Each arXiv ID counts once, using the highest version collected. This is the default for browsing papers in the feed.')+
+  '</dd><dt>'+notices+' · '+number(data.notices.total)+L('건',' notices')+(full?selected:'')+'</dt><dd>'+
+  L('같은 논문도 최초 등록, 수정본, 반복 공지를 각각 셉니다. 언제 어떤 버전이 올라왔는지 살펴볼 때 유용합니다.','Each collected announcement counts separately, including revisions and repeat notices. Use this view to follow the publication history.')+
+  '</dd></dl><div class="scope-example">'+L('한 논문의 v1, v2, v3가 한 번씩 공지됐다면','If v1, v2 and v3 of a paper were each announced once')+
+  '<br>'+latest+' <strong>'+L('1편','1 paper')+'</strong> (v3) &nbsp; · &nbsp; '+notices+' <strong>'+L('3건','3 notices')+'</strong> (v1, v2, v3)</div>'
+ dialog.showModal()
+}
 function showTypes(){
  const dialog=$('typeHelp')
- dialog.innerHTML='<div class="rail-header"><h2 id="typeTitle">'+L('공지 유형','Announcement types')+'</h2><button class="btn" autofocus aria-label="'+L('닫기','Close')+'" onclick="this.closest(&quot;dialog&quot;).close()">✕</button></div><dl>'+
+ dialog.innerHTML=helpHeader(L('공지 유형','Announcement types'))+'<dl>'+
   announcementTypes.map(([key,ko,desc,en,description])=>'<dt><span>'+key+'</span> '+L(ko,en)+'</dt><dd>'+L(desc,description)+'</dd>').join('')+
   '</dl><a href="https://info.arxiv.org/help/cross.html" target="_blank" rel="noopener">'+L('arXiv 교차 등록 안내','arXiv cross-listing guide')+' ↗</a> · <a href="https://info.arxiv.org/help/replace.html" target="_blank" rel="noopener">'+L('수정본 안내','Revision guide')+' ↗</a>'
  dialog.showModal()
@@ -150,6 +167,8 @@ function render(n=0){
  $('tabs').innerHTML=[L('▤ 피드','▤ Feed'),L('☆ 보관함','☆ Saved'),L('▦ 통계','▦ Trends')].map((x,i)=>btn(x+' <kbd>'+(i+1)+'</kbd>','view='+i+';render()',view===i,'nav-tab')).join('')
  reportTabs()
  const full=view===2?statsArchive:archive&&view!==1
+ $('scopeHelp').innerHTML='<span aria-hidden="true">?</span>'+L('집계 기준','How counts work')
+ $('scopeHelp').onclick=()=>showScopeHelp(full)
  all=full?records:unique
  const stats=full?data.notices:data.latest
  const latest=all[0].d
