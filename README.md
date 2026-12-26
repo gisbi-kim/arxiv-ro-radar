@@ -18,7 +18,7 @@ The [TL;DR selector](summary.cjs) ranks sentences by overlap with the paper titl
 
 ## Two-level research areas
 
-Choose a parent area in the left filter to expand its subfields. Each announcement gets one of eight primary areas and one of 54 child labels, including an unclassified option under Other. The existing parent assignment is preserved. [Subfield rules](subfields.cjs) test the title first, then the abstract, using the last label as a fallback within the parent. Topic tags can overlap. These automated labels are approximate.
+Use Expand all or Collapse all beside Research areas without changing the current filters. Choose a parent area in the left filter to expand its subfields. Each announcement gets one of eight primary areas and one of 54 child labels, including an unclassified option under Other. The existing parent assignment is preserved. [Subfield rules](subfields.cjs) test the title first, then the abstract, using the last label as a fallback within the parent. Topic tags can overlap. These automated labels are approximate.
 
 Select a parent in Trends to see its subfield breakdown, including yearly shares, country and institution rankings, and field leaders. Select a child to narrow the results. The daily build classifies new records before deployment.
 

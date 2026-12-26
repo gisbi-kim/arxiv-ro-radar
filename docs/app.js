@@ -18,20 +18,30 @@ function pickAxis(i){
  if(group<0){group=i;sub=-1}
  else sub=i
 }
+let treeMode='auto'
+function setTreeMode(mode){
+ treeMode=mode
+ render(page)
+}
 function chooseGroup(i){
+ if(treeMode==='none'){
+  treeMode='auto'
+  if(group===i){render(page);return}
+ }
  group=group===i?-1:i
  sub=-1
  tag=''
  render()
 }
-function chooseSub(i){
- sub=sub===i?-1:i
+function chooseSub(parent,i){
+ sub=group===parent&&sub===i?-1:i
+ group=parent
  tag=''
  render()
 }
 const number=n=>n.toLocaleString('en-US')
 const btn=(label,action,active=false,cls='chip')=>'<button class="'+cls+(active?' active':'')+'" onclick="'+action+'">'+label+'</button>'
-function reset(v=0){rankFilters=[];rankQuery="";view=v;group=sub=-1;month=tag=kind=date=$('searchInput').value='';days=0;$('sort').selectedIndex=0;render()}
+function reset(v=0){treeMode='auto';rankFilters=[];rankQuery="";view=v;group=sub=-1;month=tag=kind=date=$('searchInput').value='';days=0;$('sort').selectedIndex=0;render()}
 function star(id){
  if(saved.has(id))saved.delete(id);else saved.add(id)
  localStorage.roStars=JSON.stringify([...saved]);render(page)
@@ -232,16 +242,20 @@ function render(n=0){
  const section=(x,b)=>'<div class="filter-group"><div class="filter-title">'+x+'</div><div class="chip-row">'+b+'</div></div>'
  const areaCounts=preview?stats.counts:groups.map(()=>0)
  if(!preview)for(const paper of pool)areaCounts[paper.g]++
+ const areaHeader='<div class="area-header"><span class="filter-title">'+L('연구 분야','Research areas')+'</span><div>'+
+  btn(L('전체 펼치기','Expand all'),"setTreeMode('all')",false,'link-btn expand-all')+
+  btn(L('전체 접기','Collapse all'),"setTreeMode('none')",false,'link-btn collapse-all')+'</div></div>'
  const areaButtons=groups.map((g,i)=>{
   const label='<span class="tax-left"><i class="dot" style="background:'+g[2]+'"></i><span>'+esc(name(i))+'</span></span>'
   const count='<span class="count-pill">'+number(areaCounts[i])+'</span>'
-  const parent=btn('<span class="tree-arrow" aria-hidden="true">'+(group===i?'▾':'▸')+'</span>'+label+count,'chooseGroup('+i+')',group===i,'tax-l1-btn')
-  if(group!==i)return parent
+  const expanded=treeMode==='all'||(treeMode==='auto'&&group===i)
+  const parent=btn('<span class="tree-arrow" aria-hidden="true">'+(expanded?'▾':'▸')+'</span>'+label+count,'chooseGroup('+i+')',group===i,'tax-l1-btn')
+  if(!expanded)return parent
   const counts=data.fields[i].map(()=>0)
   for(const p of pool)if(p.g===i)counts[p.sub]++
-  return parent+'<div class="tax-l2-list">'+counts.map((n,j)=>btn('<span>'+childName(i,j)+'</span><span class="count-pill">'+number(n)+'</span>','chooseSub('+j+')',sub===j,'tax-l2-btn')).join('')+'</div>'
+  return parent+'<div class="tax-l2-list">'+counts.map((n,j)=>btn('<span>'+childName(i,j)+'</span><span class="count-pill">'+number(n)+'</span>','chooseSub('+i+','+j+')',group===i&&sub===j,'tax-l2-btn')).join('')+'</div>'
  }).join('')
- $('rail').innerHTML='<div class="rail-header">'+L('필터','Filters')+btn(L('초기화','Reset'),'reset(view)',false,'link-btn')+'</div><div class="filter-title">'+L('연구 분야','Research areas')+'</div><div class="taxonomy-tree">'+areaButtons+'</div>'+section('<button class="type-trigger" aria-haspopup="dialog" aria-controls="typeHelp" onclick="showTypes()">'+L('공지 유형','Announcement')+' <span aria-hidden="true">?</span></button>',announcementTypes.map(([k])=>btn(k,"kind=kind==='"+k+"'?'':'"+k+"';render()",kind===k)).join(''))+section(L('수집 기간','Period'),[0,7,14,30,90].map(d=>btn(d?d+'d':L('전체','All'),'month=date=\'\';days='+d+';render()',days===d&&!date&&!month)).join(''))+section(L('세부 주제','Topics'),groups.flatMap(g=>Object.keys(g[3])).filter(k=>preview||pool.some(p=>(group<0||p.g===group)&&(sub<0||p.sub===sub)&&p.tags.includes(k))).map(k=>btn(k,"tag=tag==='"+k+"'?'':'"+k+"';render()",tag===k)).join(''))
+ $('rail').innerHTML='<div class="rail-header">'+L('필터','Filters')+btn(L('초기화','Reset'),'reset(view)',false,'link-btn')+'</div>'+areaHeader+'<div class="taxonomy-tree">'+areaButtons+'</div>'+section('<button class="type-trigger" aria-haspopup="dialog" aria-controls="typeHelp" onclick="showTypes()">'+L('공지 유형','Announcement')+' <span aria-hidden="true">?</span></button>',announcementTypes.map(([k])=>btn(k,"kind=kind==='"+k+"'?'':'"+k+"';render()",kind===k)).join(''))+section(L('수집 기간','Period'),[0,7,14,30,90].map(d=>btn(d?d+'d':L('전체','All'),'month=date=\'\';days='+d+';render()',days===d&&!date&&!month)).join(''))+section(L('세부 주제','Topics'),groups.flatMap(g=>Object.keys(g[3])).filter(k=>preview||pool.some(p=>(group<0||p.g===group)&&(sub<0||p.sub===sub)&&p.tags.includes(k))).map(k=>btn(k,"tag=tag==='"+k+"'?'':'"+k+"';render()",tag===k)).join(''))
  const total=preview?stats.total:rows.length
  $('count').textContent=!archiveReady&&filtered?L('전체 이력 확인 중…','Checking archive…'):number(total)+(full?L('건',' notices'):L('편',' papers'))
  if(!archiveReady&&filtered){

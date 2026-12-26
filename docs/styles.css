@@ -207,6 +207,10 @@ html, body {
 .filter-group { display: flex; flex-direction: column; gap: 7px; }
 .filter-title { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
 
+.area-header,.area-header>div { display:flex; align-items:center; gap:6px; }
+.area-header { justify-content:space-between; flex-wrap:wrap; }
+.area-header .link-btn { font-size:11px; white-space:nowrap; padding:3px 0; }
+.area-header .collapse-all { border-left:1px solid var(--border-strong); padding-left:6px; }
 .taxonomy-tree { display: flex; flex-direction: column; gap: 3px; }
 .tax-l1-btn, .tax-l2-btn {
   width: 100%; border: none; background: transparent; color: var(--text);
