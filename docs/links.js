@@ -121,14 +121,17 @@ function readLink(){
  institutionSize=num('rankSize',rankSizes,1000)
  rankFilters=[]
  for(const [k,key] of q){
-  if(k==='country'&&/^[A-Z]{2}$/.test(key))rankFilters.push({country:true,key})
+  if(k==='country'&&/^[A-Z]{2}$/.test(key)){
+   const code=reportingCodes(key)
+   if(!rankFilters.some(e=>e.country&&e.key===code))rankFilters.push({country:true,key:code})
+  }
   if(k==='org'){
    try{
     const pair=JSON.parse(key)
     if(!Array.isArray(pair)||pair.length!==2||typeof pair[0]!=='string'||typeof pair[1]!=='string')continue
     const [name,cc]=pair
     const label=shortNames.has(name)&&!name.includes('(')?name+' ('+shortNames.get(name)+')':name
-    rankFilters.push({country:false,key:JSON.stringify([name,cc]),label})
+    rankFilters.push({country:false,key:JSON.stringify([name,reportingCodes(cc)]),label})
    }catch{/* Ignore malformed institution links. */}
   }
  }
