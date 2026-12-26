@@ -741,3 +741,11 @@ body.drawer-open .feed-main { padding-right: min(560px, 46vw); transition: paddi
 }
 
 .local-org{margin-left:5px}
+
+.tax-l1-btn .tax-left{flex:1}
+.tree-arrow{color:var(--text-muted);font-size:13px}
+.tax-l2-list{margin-left:13px;border-left:1px solid var(--border-strong);padding-left:7px}
+.tax-l2-btn:hover,.tax-l1-btn:hover{background:var(--surface-hover)}
+.tax-l2-btn{text-align:left;min-height:26px}
+.subfield{font-size:11px;line-height:1.3;color:var(--text-dim);margin:3px 0 0 2px;word-break:keep-all}
+@media(max-width:700px){.subfield{max-width:152px}}
