@@ -8,16 +8,19 @@ The [December 26, 2026 snapshot](snapshot.json) supersedes the [partial one-mont
 
 Use **All notices** for every occurrence, including repeated announcements. **Latest per ID** selects the highest observed version before filtering. Saved papers are keyed by ID. Select **Announcement ?** for definitions of the four arXiv notice types. Choose a month or open a paper to navigate its history. The snapshot digest covers the ordered paper objects, each compact UTF-8 JSON with a single LF, excluding refresh metadata. Restore the snapshot from the commit introducing snapshot.json.
 
-[Daily workflow](.github/workflows/daily.yml) runs at 06:17 UTC (15:17 KST), on push to main or manual dispatch. Python reads the [official feed](https://rss.arxiv.org/rss/cs.RO) and appends previously unseen ID/version/type combinations to docs/papers.json before publishing docs via Pages. This does not mirror subsequent chat activity. Empty feeds preserve the archive. Failed runs may miss announcements if the feed rolls over before retry. Dates are initial receipt dates or feed publication dates in KST. Charts count the selected view. Keyword rules in docs/app.js assign one area and multiple topics using the title and partial abstract. They can misclassify papers.
+[Daily workflow](.github/workflows/daily.yml) runs at 06:17 UTC (15:17 KST), on push to main or manual dispatch. Python reads the [official feed](https://rss.arxiv.org/rss/cs.RO) and appends previously unseen ID/version/type combinations to docs/papers.json before building the Pages site in dist/. This does not mirror subsequent chat activity. Empty feeds preserve the archive. Failed runs may miss announcements if the feed rolls over before retry. Dates are initial receipt dates or feed publication dates in KST. Charts count the selected view. Keyword rules in docs/topics.js assign one area and multiple topics using the title and partial abstract. They can misclassify papers.
 
 ## Local checks
 
-Use Python 3.11+ and Node for the syntax check. Run from the repository root.
+Run Node 20+ and Python 3.11+. The build embeds the latest 50 papers, their history, counts, styles and scripts into one HTML response. Full-text search and filters use preclassified quarterly JSON files loaded in the background. Their content-based filenames let browsers reuse unchanged quarters. The original papers.json remains available for direct downloads. A failed background request leaves the first page readable with a retry button.
+
+Run from the repository root.
 
 ```sh
 python sync.py
 node --check docs/app.js
-python -m http.server 8873 --directory docs
+node build.cjs
+python -m http.server 8873 --directory dist
 ```
 
 Open http://localhost:8873/ and test search, filters, detail, stars, charts and language switching. Restore a prior docs/papers.json from Git history if needed. No build dependencies.

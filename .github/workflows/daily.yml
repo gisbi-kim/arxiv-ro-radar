@@ -25,9 +25,11 @@ jobs:
             git commit -m "Refresh cs.RO archive"
             git push
           fi
+      - name: Build fast first page and classified archive
+        run: node build.cjs
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: docs
+          path: dist
   deploy:
     needs: update
     runs-on: ubuntu-latest

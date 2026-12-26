@@ -1,0 +1,45 @@
+const fs=require('node:fs')
+const {createHash}=require('node:crypto')
+const {groups,classify}=require('./docs/topics.js')
+const read=name=>fs.readFileSync('docs/'+name,'utf8')
+const {checked,papers}=JSON.parse(read('papers.json'))
+const byID=new Map()
+for(const p of papers){
+ classify(p)
+ if(!byID.has(p.id)||byID.get(p.id).v<p.v)byID.set(p.id,p)
+}
+const unique=papers.filter(p=>p.current=byID.get(p.id)===p)
+const weekStart=new Date(Date.parse(checked.slice(0,10))-6*86400000).toISOString().slice(0,10)
+const stats=rows=>({
+ total:rows.length,
+ week:rows.filter(p=>p.d>=weekStart).length,
+ last:rows.filter(p=>p.d===rows[0].d).length,
+ counts:groups.map((_,i)=>rows.filter(p=>p.g===i).length)
+})
+// Keep each completed quarter cacheable across daily refreshes.
+const buckets=new Map()
+for(const p of papers){
+ const period=p.d.slice(0,4)+'-q'+Math.ceil(Number(p.d.slice(5,7))/3)
+ if(!buckets.has(period))buckets.set(period,[])
+ buckets.get(period).push(p)
+}
+fs.mkdirSync('dist',{recursive:true})
+const files=[]
+for(const [period,rows] of buckets){
+ const json=JSON.stringify(rows)
+ const file=period+'-'+createHash('sha256').update(json).digest('hex').slice(0,16)+'.json'
+ files.push(file)
+ fs.writeFileSync('dist/'+file,json)
+}
+const ids=new Set([...unique.slice(0,50),...papers.slice(0,50)].map(p=>p.id))
+const first=[]
+papers.forEach((p,idx)=>{if(ids.has(p.id))first.push({...p,idx})})
+const snapshot={checked,files,first,months:[...new Set(papers.map(p=>p.d.slice(0,7)))],latest:stats(unique),notices:stats(papers)}
+const safe=JSON.stringify(snapshot).replaceAll('<','\\u003c')
+const html=read('index.html')
+ .replace('<link rel="stylesheet" href="styles.css?v=3">',()=>'<style>'+read('styles.css')+'</style>')
+ .replace('<!--BOOT-->',()=>'<script id="snapshot" type="application/json">'+safe+'</script><script>'+read('topics.js')+'\n'+read('app.js')+'</script>')
+if(!html.includes('id="snapshot"')||html.includes('rel="stylesheet"'))throw Error('Check page template')
+fs.writeFileSync('dist/index.html',html)
+fs.copyFileSync('docs/papers.json','dist/papers.json')
+console.log('First page bytes',Buffer.byteLength(html),'papers',unique.length,'notices',papers.length)
