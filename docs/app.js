@@ -73,6 +73,7 @@ function annualChart(rows,full){
  const monthly=!!month
  const bins=new Map()
  for(const p of rows){
+  if(!monthly && p.d.startsWith('2024-'))continue
   const key=p.d.slice(0,monthly?7:4)
   if(!bins.has(key))bins.set(key,{key,total:0,counts:groups.map(()=>0),first:p.d,last:p.d})
   const b=bins.get(key)
@@ -81,6 +82,7 @@ function annualChart(rows,full){
   if(p.d<b.first)b.first=p.d
   if(p.d>b.last)b.last=p.d
  }
+ if(!bins.size)return ''
  const periods=[...bins.values()].sort((a,b)=>a.key.localeCompare(b.key))
  const max=Math.max(...periods.map(b=>b.total))
  const percent=(b,i)=>(100*b.counts[i]/b.total).toFixed(1)+'%'
