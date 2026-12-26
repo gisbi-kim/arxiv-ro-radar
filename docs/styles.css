@@ -687,3 +687,14 @@ body.drawer-open .feed-main { padding-right: min(560px, 46vw); transition: paddi
  .matrix small{display:block;min-width:45px;font-size:10px}
  .matrix i{margin-right:4px}
 }
+
+.org-list{display:flex;align-items:baseline;flex-wrap:wrap;gap:1px 12px;margin-top:2px;line-height:1.35;color:var(--text-dim);font-size:11.5px}
+.org-list span,.org-detail span{overflow-wrap:anywhere;min-width:0}
+.org-list b{color:var(--sky);white-space:nowrap;font-weight:600}
+.org-list small,.org-missing{font-size:11px;color:var(--text-muted)}
+.org-detail{margin:8px 0;list-style:none}
+.org-detail li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--row-border)}
+.org-detail strong{white-space:nowrap;color:var(--sky)}
+.org-note{font-size:12px;line-height:1.55;color:var(--text-dim)}
+#detail .org-note a{white-space:nowrap}
+#detail h3{margin:18px 0 5px}

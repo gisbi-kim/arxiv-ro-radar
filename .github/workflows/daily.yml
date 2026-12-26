@@ -18,9 +18,10 @@ jobs:
       - name: Read arXiv and retain previous editions
         run: |
           python3 sync.py || (sleep 30 && python3 sync.py)
+          python3 affiliations.py
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          git add docs/papers.json
+          git add docs/papers.json affiliations.json
           if ! git diff --cached --quiet; then
             git commit -m "Refresh cs.RO archive"
             git push

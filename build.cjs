@@ -3,9 +3,11 @@ const {createHash}=require('node:crypto')
 const {groups,classify}=require('./docs/topics.js')
 const read=name=>fs.readFileSync('docs/'+name,'utf8')
 const {checked,papers}=JSON.parse(read('papers.json'))
+const institutions=JSON.parse(fs.readFileSync('affiliations.json','utf8'))
 const byID=new Map()
 for(const p of papers){
  classify(p)
+ if(institutions[p.id])p.org=institutions[p.id]
  if(!byID.has(p.id)||byID.get(p.id).v<p.v)byID.set(p.id,p)
 }
 const unique=papers.filter(p=>p.current=byID.get(p.id)===p)
