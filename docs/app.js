@@ -15,10 +15,18 @@ function star(id){
  if(saved.has(id))saved.delete(id);else saved.add(id)
  localStorage.roStars=JSON.stringify([...saved]);render(page)
 }
+const countries={ko:new Intl.DisplayNames(['ko'],{type:'region'}),en:new Intl.DisplayNames(['en'],{type:'region'})}
+function orgName(p,org,index){
+ const flags=(p.org.countries?.[index]||'').split(' ').filter(code=>/^[A-Z]{2}$/.test(code)).map(code=>{
+  const region=esc(countries[L('ko','en')].of(code))
+  return '<img class="org-flag" loading="lazy" width="16" height="12" src="./flags/'+code.toLowerCase()+'.svg" alt="'+region+'" title="'+region+'">'
+ }).join('')
+ return flags+esc(org)
+}
 function orgLine(p){
  if(!p.org)return '<span class="org-missing">'+L('소속 미확인','Affiliations unavailable')+'</span>'
  const {top,covered,total}=p.org
- return '<div class="org-list">'+top.map(([org,n])=>'<span>'+esc(org)+' <b>'+n+L('명','')+'</b></span>').join('')+
+ return '<div class="org-list">'+top.map(([org,n],i)=>'<span>'+orgName(p,org,i)+' <b>'+n+L('명','')+'</b></span>').join('')+
   (covered<total?'<small>'+L('일부 확인','Partial')+'</small>':'')+'</div>'
 }
 function orgDetail(p){
@@ -30,8 +38,8 @@ function orgDetail(p){
   ['COMET','https://huggingface.co/datasets/cometadata/arxiv-author-affiliations-matched-ror-ids']
  return heading+'<div class="org-note">'+L('출처에 수록된 저자 '+total+'명 중 '+covered+'명 소속 확인','Affiliations found for '+covered+' of '+total+' listed authors')+
   ' · <a href="'+esc(href)+'" target="_blank" rel="noopener">'+esc(label)+' ↗</a></div>'+
-  '<ol class="org-detail">'+top.map(([org,n])=>'<li><span>'+esc(org)+'</span><strong>'+n+L('명','')+'</strong></li>').join('')+'</ol>'+
-  '<div class="org-note">'+L('논문 ID 기준으로 모든 버전에 같은 집계를 표시합니다. 공동 소속은 각 기관에 한 번씩 집계하며 동률은 기관명순입니다.','All versions share paper-level counts. Each author counts once per affiliated institution. Ties are sorted by institution name.')+'</div>'
+  '<ol class="org-detail">'+top.map(([org,n],i)=>'<li><span>'+orgName(p,org,i)+'</span><strong>'+n+L('명','')+'</strong></li>').join('')+'</ol>'+
+  '<div class="org-note">'+L('깃발은 기관의 국가·지역을 나타냅니다. 논문 ID 기준으로 모든 버전에 같은 집계를 표시합니다. 공동 소속은 각 기관에 한 번씩 집계하며 동률은 기관명순입니다.','Flags indicate institutional countries or regions. All versions share paper-level counts. Each author counts once per affiliated institution. Ties are sorted by institution name.')+'</div>'
 }
 function openPaper(i){const p=archiveReady?records[i]:records.find(x=>x.idx===i);
  $('detail').innerHTML='<div class="rail-header">arXiv · '+p.id+'v'+p.v+btn('✕', 'this.closest(&quot;dialog&quot;).close()',false,'btn')+'</div><br><h2>'+esc(p.t)+'</h2><p class="meta">'+p.d+' · '+p.k+' · '+p.tags.join(' / ')+'</p><a class="btn" target="_blank" rel="noopener" href="https://arxiv.org/abs/'+p.id+'v'+p.v+'">arXiv ↗</a> <a class="btn" target="_blank" rel="noopener" href="https://arxiv.org/pdf/'+p.id+'v'+p.v+'">PDF ↗</a>'+orgDetail(p)+'<p>'+L('초록 발췌','Abstract excerpt')+'</p><p>'+esc(p.b)+'</p>'

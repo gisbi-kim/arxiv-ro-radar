@@ -54,6 +54,13 @@ def matches(batch, works, titles):
         authors = [[i['display_name'] for i in a['institutions']] for a in w['authorships']]
         result = rank(authors,source)
         if result:
+            locations=defaultdict(set)
+            for author in w['authorships']:
+                for inst in author['institutions']:
+                    code=inst.get('country_code') or ''
+                    if re.fullmatch('[A-Z]{2}',code):
+                        locations[inst['display_name']].add(code)
+            result['countries']=[' '.join(sorted(locations[name])) for name,_ in result['top']]
             yield pid,result
 
 def save(db):

@@ -27,7 +27,9 @@ jobs:
             git push
           fi
       - name: Build fast first page and classified archive
-        run: node build.cjs
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node build.cjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

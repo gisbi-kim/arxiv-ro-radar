@@ -26,6 +26,16 @@ for(const p of papers){
  buckets.get(period).push(p)
 }
 fs.mkdirSync('dist',{recursive:true})
+const flagDir='node_modules/flag-icons'
+fs.mkdirSync('dist/flags',{recursive:true})
+const codes=new Set(Object.values(institutions).flatMap(o=>o.countries||[]).flatMap(s=>s.split(' ')))
+for(const code of codes){
+ if(!code)continue
+ if(!/^[A-Z]{2}$/.test(code))throw Error('Invalid region code')
+ const file=code.toLowerCase()+'.svg'
+ fs.copyFileSync(flagDir+'/flags/4x3/'+file,'dist/flags/'+file)
+}
+fs.copyFileSync(flagDir+'/LICENSE','dist/flags/LICENSE.txt')
 const files=[]
 for(const [period,rows] of buckets){
  const json=JSON.stringify(rows)

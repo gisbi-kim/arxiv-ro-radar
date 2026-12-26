@@ -698,3 +698,5 @@ body.drawer-open .feed-main { padding-right: min(560px, 46vw); transition: paddi
 .org-note{font-size:12px;line-height:1.55;color:var(--text-dim)}
 #detail .org-note a{white-space:nowrap}
 #detail h3{margin:18px 0 5px}
+
+.org-flag{display:inline-block;vertical-align:-2px;margin-right:4px;border-radius:2px;box-shadow:0 0 0 1px var(--border);object-fit:cover}

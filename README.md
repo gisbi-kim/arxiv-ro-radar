@@ -14,7 +14,7 @@ Use **All notices** for every occurrence, including repeated announcements. **La
 
 Each paper shows up to five institutions by the number of listed authors. One author contributes once per distinct affiliated institution. Ties use case-insensitive name order. The detail panel reports coverage before the five-item cutoff. Search includes displayed institution names. All versions of one arXiv ID share a ranking. Publication versions may differ.
 
-The initial backfill uses [OpenAlex](https://openalex.org) work authorships matched by DOI and title, supplemented by [COMET's arXiv extraction](https://huggingface.co/datasets/cometadata/arxiv-author-affiliations-matched-ror-ids) with ROR identifiers or explicit institution names and selected arXiv originals. These are metadata estimates and may contain extraction or entity matching errors. No current author profiles are substituted. Missing or partial metadata is labeled. Only aggregate counts and the source reference are stored in affiliations.json.
+The initial backfill uses [OpenAlex](https://openalex.org) work authorships matched by DOI and title, supplemented by [COMET's arXiv extraction](https://huggingface.co/datasets/cometadata/arxiv-author-affiliations-matched-ror-ids) with ROR identifiers or explicit institution names and selected arXiv originals. These are metadata estimates and may contain extraction or entity matching errors. No current author profiles are substituted. Missing or partial metadata is labeled. The flags show institutional countries or regions, not author nationality. OpenAlex institution country codes are supplemented by institution matches and curated exceptions, including headquarters for organizations without a specified branch. Multiple recorded locations may show multiple flags. The [flag-icons](https://github.com/lipis/flag-icons) SVGs are served locally with their [MIT license](https://gisbi-kim.github.io/arxiv-ro-radar/flags/LICENSE.txt).
 
 During daily sync, affiliations.py checks up to 400 recent gaps and rotates through 600 older ones via OpenAlex, keeping existing counts if coverage does not improve. The workflow can publish papers even when the API is unavailable. To run locally, use python affiliations.py after syncing and before building.
 
@@ -26,11 +26,12 @@ Run from the repository root.
 
 ```sh
 python sync.py
+npm ci --ignore-scripts
 node --check docs/app.js
 node build.cjs
 python -m http.server 8873 --directory dist
 ```
 
-Open http://localhost:8873/ and test search, filters, detail, stars, charts and language switching. Restore a prior docs/papers.json from Git history if needed. No build dependencies.
+Open http://localhost:8873/ and test search, filters, detail, stars, charts and language switching. Restore a prior docs/papers.json from Git history if needed.
 
 Thank you to arXiv for use of its open access interoperability. This independent project has no affiliation with arXiv.
