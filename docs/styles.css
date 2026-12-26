@@ -744,7 +744,8 @@ body.drawer-open .feed-main { padding-right: min(560px, 46vw); transition: paddi
  .rank-scroll td:nth-child(2),.rank-scroll th:nth-child(2){position:sticky;left:0;min-width:120px;width:145px;background:var(--surface)}
 }
 
-.local-org{margin-left:5px}
+.country-papers{margin-left:5px}
+.countries-back{margin-bottom:8px}
 
 .tax-l1-btn .tax-left{flex:1}
 .tree-arrow{color:var(--text-muted);font-size:13px}
