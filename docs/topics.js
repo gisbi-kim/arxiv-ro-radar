@@ -1,5 +1,5 @@
 const groups=[
- ['인지 · 지도','Perception','#0284c7',{SLAM:/slam|odometry|localization|place recognition|loop closure|lidar|point cloud/i,'3D':/3d|reconstruction|gaussian splat|nerf|depth estimation/i,Vision:/detection|tracking|segmentation|perception|vision/i}],
+ ['인지 · SLAM','Perception · SLAM','#0284c7',{SLAM:/slam|odometry|localization|place recognition|loop closure|lidar|point cloud/i,'3D':/3d|reconstruction|gaussian splat|nerf|depth estimation/i,Vision:/detection|tracking|segmentation|perception|vision/i}],
  ['조작 · 촉각','Manipulation','#7c3aed',{Grasp:/grasp|dexter|robotic hand/i,Tactile:/tactile|haptic/i,Manipulation:/manipulat|pick.and.place|insertion|robot arm/i}],
  ['이동 · 자율주행','Mobility','#059669',{Navigation:/navigation|exploration|path planning/i,Driving:/driving|autonomous vehicle|traffic|trajectory prediction/i,Aerial:/drone|uav|aerial|quadrotor/i,Locomotion:/locomotion|humanoid|legged|biped|quadruped|walking/i}],
  ['로봇 학습','Learning','#db2777',{VLA:/vision.language.action|\bvla\w*|embodied ai/i,'LLM · VLM':/language model|\b[lv]lms?\b|vision.language/i,RL:/reinforcement learning|\brl\b/i,Imitation:/imitation|demonstration|diffusion polic/i,'Sim2Real':/sim.to.real|sim2real|domain random/i,Learning:/learning|neural|transformer|diffusion|foundation model/i}],
