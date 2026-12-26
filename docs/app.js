@@ -10,7 +10,7 @@ let records,unique,months,archive=false,month='',data,all,view=url.searchParams.
 const name=i=>groups[i][lang==='ko'?0:1]
 const number=n=>n.toLocaleString('en-US')
 const btn=(label,action,active=false,cls='chip')=>'<button class="'+cls+(active?' active':'')+'" onclick="'+action+'">'+label+'</button>'
-function reset(v=0){view=v;group=-1;month=tag=kind=date=$('searchInput').value='';days=0;$('sort').selectedIndex=0;render()}
+function reset(v=0){rankFilters=[];rankQuery="";view=v;group=-1;month=tag=kind=date=$('searchInput').value='';days=0;$('sort').selectedIndex=0;render()}
 function star(id){
  if(saved.has(id))saved.delete(id);else saved.add(id)
  localStorage.roStars=JSON.stringify([...saved]);render(page)
@@ -67,7 +67,7 @@ $('typeHelp').onclick=e=>{
  const r=e.currentTarget.getBoundingClientRect()
  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.currentTarget.close()
 }
-let shareMode=false,statsArchive=true
+let shareMode=false,volumeFull=true,statsArchive=report===0
 function openPeriod(period,area){
  // Keep the active search, topic and date constraints when drilling into a bar.
  archive=statsArchive
@@ -127,6 +127,7 @@ function render(n=0){
  $('about').textContent=L('ⓘ 출처','ⓘ Source')
  $('mobile').textContent=L('필터','Filters')
  $('tabs').innerHTML=[L('▤ 피드','▤ Feed'),L('☆ 보관함','☆ Saved'),L('▦ 통계','▦ Trends')].map((x,i)=>btn(x+' <kbd>'+(i+1)+'</kbd>','view='+i+';render()',view===i,'nav-tab')).join('')
+ reportTabs()
  const full=view===2?statsArchive:archive&&view!==1
  all=full?records:unique
  const stats=full?data.notices:data.latest
@@ -148,9 +149,9 @@ function render(n=0){
  $('sort').innerHTML='<option>'+L('최신순','Newest')+'</option><option>'+L('오래된 순','Oldest')+'</option>'
  $('sort').selectedIndex=+sort
  const words=$('searchInput').value.toLowerCase().trim().split(/\s+/)
- const filtered=!!(n||month||view!==0||kind||days||date||words[0]||group>=0||tag||sort)
+ const filtered=!!(n||rankFilters.length||month||view!==0||kind||days||date||words[0]||group>=0||tag||sort)
  const preview=!archiveReady&&!filtered
- const pool=all.filter(p=>(!month||p.d.startsWith(month))&&(view!==1||saved.has(p.id))&&(!kind||p.k===kind)&&(!days||p.d>=cutoff)&&(!date||date===p.d)&&(!words[0]||words.every(w=>(p.search??=[p.id,p.t,p.b,...p.tags,...(p.org?.top.map(pair=>pair[0])||[])].join(' ').toLowerCase()).includes(w))))
+ const pool=all.filter(p=>(!rankFilters.length||rankFilters.every(e=>hasEntity(p,e)))&&(!month||p.d.startsWith(month))&&(view!==1||saved.has(p.id))&&(!kind||p.k===kind)&&(!days||p.d>=cutoff)&&(!date||date===p.d)&&(!words[0]||words.every(w=>(p.search??=[p.id,p.t,p.b,...p.tags,...(p.org?.top.map(pair=>pair[0])||[])].join(' ').toLowerCase()).includes(w))))
  const rows=pool.filter(p=>(group<0||p.g===group)&&(!tag||p.tags.includes(tag)))
  // The inline snapshot also contains older versions for the detail dialog.
  if(preview&&rows.length>50)rows.length=50
@@ -172,11 +173,12 @@ function render(n=0){
   $('list').innerHTML='<div class="empty-cell">'+L('전체 이력 확인 중…','Checking archive…')+'</div>'
   return
  }
- $('filters').innerHTML=[[group>=0?name(group):'','group=-1'],[tag,"tag=''"],[kind,"kind=''"],[date,"date=''"],[days?days+'d':'','days=0']].filter(x=>x[0]).map(([x,a])=>btn(x+' ×',a+';render()',true)).join(' ')
+ $('filters').innerHTML=[...rankFilters.map((e,i)=>[esc(e.country?regionName(e.key):e.label),'rankFilters.splice('+i+',1)']),[group>=0?name(group):'','group=-1'],[tag,"tag=''"],[kind,"kind=''"],[date,"date=''"],[days?days+'d':'','days=0']].filter(x=>x[0]).map(([x,a])=>btn(x+' ×',a+';render()',true)).join(' ')
  page=Math.max(0,Math.min(n,Math.ceil(total/pageSize)-1))
  $('pages').innerHTML=''
  if(!rows.length){$('list').innerHTML='<div class="empty-cell">'+(view===1&&!saved.size?L('☆를 눌러 이 브라우저에 논문을 보관하세요.','Click ☆ to save papers in this browser.'):L('조건에 맞는 논문이 없습니다.','No matching papers.'))+'</div>';return}
  if(view===2){
+  if(report){showRanks(rows,full);return}
   function chart(title,values){
    const max=Math.max(...values.map(v=>v[1]))
    return '<section><h3>'+title+'</h3>'+values.map(([x,y,c,a])=>btn('<span>'+x+'</span><i style="width:'+100*y/max+'%;background:'+c+'"></i>'+y,a+';archive=statsArchive;view=0;render()',false,'bar')).join('')+'</section>'

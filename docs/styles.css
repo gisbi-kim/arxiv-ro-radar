@@ -700,3 +700,44 @@ body.drawer-open .feed-main { padding-right: min(560px, 46vw); transition: paddi
 #detail h3{margin:18px 0 5px}
 
 .org-flag{display:inline-block;vertical-align:-2px;margin-right:4px;border-radius:2px;box-shadow:0 0 0 1px var(--border);object-fit:cover}
+
+#reportTabs{display:flex;gap:18px;padding:0 18px;border-bottom:1px solid var(--border);overflow:auto}
+.report-tab{padding:12px 1px;background:none;color:var(--text-dim);font-weight:600;border-bottom:2px solid transparent;white-space:nowrap}
+.report-tab.active{border-color:var(--sky);color:var(--sky)}
+#rankings{padding:12px 18px;font-variant-numeric:tabular-nums}
+.rank-facts,.area-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:10px 0}
+.rank-facts>div,.area-grid article{background:var(--surface-2);border:1px solid var(--border);border-radius:9px;padding:11px 13px}
+.rank-facts strong{font-size:19px;display:block;margin:4px 0}
+.rank-facts span,.rank-note,.rank-facts small,.rank-tools span,.rank-key,.rank-scroll th,.area-grid h5{font-size:11.5px;color:var(--text-dim)}
+.rank-note{line-height:1.6;margin:10px 0 14px}
+.rank-tools,.rank-key,.rank-pager{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0}
+#rankFind{max-width:260px}
+.rank-key i,.area-grid i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
+.rank-scroll{overflow:auto;border:1px solid var(--border);border-radius:8px}
+.rank-scroll table{border-collapse:collapse;width:100%;min-width:745px}
+.rank-scroll th,.rank-scroll td{text-align:right;border-bottom:1px solid var(--row-border);padding:7px 10px;white-space:nowrap;font-size:12px}
+.rank-scroll th{background:var(--table-head-bg);font-size:11px}
+.rank-scroll td:nth-child(2),.rank-scroll th:nth-child(2){text-align:left;white-space:normal;width:33%;min-width:170px}
+.rank-scroll td:nth-child(5){width:25%}
+.rank-scroll .stack{height:14px;min-width:125px;border-radius:4px;overflow:hidden}
+.rank-scroll tr:hover,.leader:hover{background:var(--surface-hover)}
+.rank-pager{justify-content:center}
+.rank-pager button:disabled{opacity:.4;cursor:default}
+.entity,.leader{background:none;line-height:1.5;text-align:left;overflow-wrap:anywhere}
+.entity:hover,.leader:hover{color:var(--sky)}
+.area-grid{grid-template-columns:repeat(auto-fit,minmax(min(455px,100%),1fr))}
+.area-grid article>div{display:grid;grid-template-columns:1.35fr 1fr;gap:16px}
+.area-grid h5{margin:10px 0 5px}
+.leader{font-size:12px;display:flex;align-items:baseline;justify-content:space-between;gap:6px;padding:4px 0;width:100%;border-bottom:1px solid var(--row-border)}
+.leader b{color:var(--sky)}
+@media(max-width:800px){
+ #rankings{padding:10px}
+ #reportTabs{gap:13px;padding:0 10px}
+ .rank-facts{grid-template-columns:repeat(2,1fr)}
+ .rank-facts>div{padding:8px}
+ .area-grid article>div{grid-template-columns:1fr;gap:4px}
+ .rank-scroll td,.rank-scroll th{padding:7px 5px}
+ .rank-scroll td:nth-child(2),.rank-scroll th:nth-child(2){position:sticky;left:0;min-width:120px;width:145px;background:var(--surface)}
+}
+
+.local-org{margin-left:5px}
