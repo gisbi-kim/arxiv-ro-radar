@@ -12,7 +12,7 @@ const groups=[
  ['인간 · 하드웨어','Systems','#0d9488',{Medical:/surg|medical|rehab|prosthe|exoskeleton/i,HRI:/human.robot|teleoperat|social robot|\bhri\b/i,Hardware:/actuator|soft robot|mechanism|sensor|hardware/i}],
  ['기타','Other','#64748b',{}]]
 const saved=new Set(JSON.parse(localStorage.roStars||'[]'))
-let data,all,view=0,group=-1,tag='',kind='',days=0,date='',page=0
+let records,unique,months,archive=false,month='',data,all,view=0,group=-1,tag='',kind='',days=0,date='',page=0
 const name=i=>groups[i][lang==='ko'?0:1]
 const classify=p=>{
  const matches=[]
@@ -26,13 +26,18 @@ const classify=p=>{
 }
 const number=n=>n.toLocaleString('en-US')
 const btn=(label,action,active=false,cls='chip')=>'<button class="'+cls+(active?' active':'')+'" onclick="'+action+'">'+label+'</button>'
-function reset(v=0){view=v;group=-1;tag=kind=date=$('searchInput').value='';days=0;$('sort').selectedIndex=0;render()}
+function reset(v=0){view=v;group=-1;month=tag=kind=date=$('searchInput').value='';days=0;$('sort').selectedIndex=0;render()}
 function star(id){
  if(saved.has(id))saved.delete(id);else saved.add(id)
  localStorage.roStars=JSON.stringify([...saved]);render(page)
 }
-function openPaper(i){const p=all[i];
- $('detail').innerHTML='<div class="rail-header">arXiv · '+p.id+'v'+p.v+btn('✕', 'this.closest(&quot;dialog&quot;).close()',false,'btn')+'</div><br><h2>'+esc(p.t)+'</h2><p class="meta">'+p.d+' · '+p.k+' · '+p.tags.join(' / ')+'</p><a class="btn" target="_blank" rel="noopener" href="https://arxiv.org/abs/'+p.id+'">arXiv ↗</a> <a class="btn" target="_blank" rel="noopener" href="https://arxiv.org/pdf/'+p.id+'">PDF ↗</a><p>'+L('초록 발췌','Abstract excerpt')+'</p><p>'+esc(p.b)+'</p>'
+function openPaper(i){const p=records[i];
+ $('detail').innerHTML='<div class="rail-header">arXiv · '+p.id+'v'+p.v+btn('✕', 'this.closest(&quot;dialog&quot;).close()',false,'btn')+'</div><br><h2>'+esc(p.t)+'</h2><p class="meta">'+p.d+' · '+p.k+' · '+p.tags.join(' / ')+'</p><a class="btn" target="_blank" rel="noopener" href="https://arxiv.org/abs/'+p.id+'v'+p.v+'">arXiv ↗</a> <a class="btn" target="_blank" rel="noopener" href="https://arxiv.org/pdf/'+p.id+'v'+p.v+'">PDF ↗</a><p>'+L('초록 발췌','Abstract excerpt')+'</p><p>'+esc(p.b)+'</p>'
+ const versions=records.filter(x=>x.id===p.id)
+ if(versions.length>1){
+  $('detail').innerHTML+='<h3>'+L('전체 공지 이력','Announcement history')+' · '+versions.length+'</h3><div class="chip-row">'+versions.map(x=>btn(x.d+' · v'+x.v+' · '+x.k,'openPaper('+x.idx+')',x===p)).join('')+'</div>'
+ }
+ $('detail').scrollTop=0
  $('detail').showModal()
 }
 function render(n=0){
@@ -42,20 +47,26 @@ function render(n=0){
  $('about').textContent=L('ⓘ 출처','ⓘ Source')
  $('mobile').textContent=L('필터','Filters')
  $('tabs').innerHTML=[L('▤ 피드','▤ Feed'),L('☆ 보관함','☆ Saved'),L('▦ 통계','▦ Trends')].map((x,i)=>btn(x+' <kbd>'+(i+1)+'</kbd>','view='+i+';render()',view===i,'nav-tab')).join('')
+ const full=archive&&view!==1
+ all=full?records:unique
  const latest=all[0].d
+ $('scope').innerHTML=btn(L('논문별 최신','Latest per ID')+' '+number(unique.length),'archive=false;render()',!full)+btn(L('전체 공지','All notices')+' '+number(records.length),'archive=true;if(view===1)view=0;render()',full)
+ $('month').innerHTML='<option value="">'+L('전체 월','All months')+'</option>'+months.map(m=>'<option>'+m+'</option>').join('')
+ $('month').value=month
+ $('month').onchange=e=>{month=e.target.value;days=0;date='';render()}
  const recent=(p,d)=>Date.parse(data.checked.slice(0,10))-Date.parse(p.d)<86400000*d
- $('kpi').innerHTML=[[L('전체 논문','Papers'),all.length,'','reset()'],[L('최근 7일','Last 7 days'),all.filter(p=>recent(p,7)).length,'sky','reset();days=7;render()'],[L('최근 공지 ','Latest ')+latest.slice(5),all.filter(p=>p.d===latest).length,'emerald','reset();date=all[0].d;render()'],[L('보관함','Saved'),saved.size,'amber','reset(1)']].map(([x,y,c,a])=>btn('<span class="kpi-label">'+x+'</span><span class="kpi-value accent-'+c+'">'+number(y)+'</span>',a,false,'kpi-card clickable')).join('')
+ $('kpi').innerHTML=[[full?L('전체 공지','All notices'):L('전체 논문','Papers'),all.length,'','reset()'],[L('최근 7일','Last 7 days'),all.filter(p=>recent(p,7)).length,'sky','reset();days=7;render()'],[L('최근 공지 ','Latest ')+latest.slice(5),all.filter(p=>p.d===latest).length,'emerald','reset();date=all[0].d;render()'],[L('보관함','Saved'),saved.size,'amber','reset(1)']].map(([x,y,c,a])=>btn('<span class="kpi-label">'+x+'</span><span class="kpi-value accent-'+c+'">'+number(y)+'</span>',a,false,'kpi-card clickable')).join('')
  $('searchInput').placeholder=L('제목, 초록, 키워드, arXiv ID 검색  /','Search title, abstract, keyword or ID  /')
  let sort=$('sort').selectedIndex===1
  $('sort').innerHTML='<option>'+L('최신순','Newest')+'</option><option>'+L('오래된 순','Oldest')+'</option>'
  $('sort').selectedIndex=+sort
  const words=$('searchInput').value.toLowerCase().trim().split(/\s+/)
- const pool=all.filter(p=>(view!==1||saved.has(p.id))&&(!kind||p.k===kind)&&(!days||recent(p,days))&&(!date||date===p.d)&&words.every(w=>p.search.includes(w)))
+ const pool=all.filter(p=>(!month||p.d.startsWith(month))&&(view!==1||saved.has(p.id))&&(!kind||p.k===kind)&&(!days||recent(p,days))&&(!date||date===p.d)&&words.every(w=>p.search.includes(w)))
  const rows=pool.filter(p=>(group<0||p.g===group)&&(!tag||p.tags.includes(tag)))
  if(sort)rows.reverse()
  const section=(x,b)=>'<div class="filter-group"><div class="filter-title">'+x+'</div><div class="chip-row">'+b+'</div></div>'
- $('rail').innerHTML='<div class="rail-header">'+L('필터','Filters')+btn(L('초기화','Reset'),'reset(view)',false,'link-btn')+'</div><div class="filter-title">'+L('연구 분야','Research areas')+'</div><div class="taxonomy-tree">'+groups.map((g,i)=>btn('<span class="tax-left"><i class="dot" style="background:'+g[2]+'"></i>'+name(i)+'</span><span class="count-pill">'+pool.filter(p=>p.g===i).length+'</span>','group=group==='+i+'?-1:'+i+';tag=\'\';render()',group===i,'tax-l1-btn')).join('')+'</div>'+section(L('공지 유형','Announcement'),['new','cross','replace','replace-cross'].map(k=>btn(k,"kind=kind==='"+k+"'?'':'"+k+"';render()",kind===k)).join(''))+section(L('수집 기간','Period'),[0,7,14,30,90].map(d=>btn(d?d+'d':L('전체','All'),'date=\'\';days='+d+';render()',days===d&&!date)).join(''))+section(L('세부 주제','Topics'),groups.flatMap(g=>Object.keys(g[3])).filter(k=>pool.some(p=>(group<0||p.g===group)&&p.tags.includes(k))).map(k=>btn(k,"tag=tag==='"+k+"'?'':'"+k+"';render()",tag===k)).join(''))
- $('count').textContent=number(rows.length)+L('편',' papers')
+ $('rail').innerHTML='<div class="rail-header">'+L('필터','Filters')+btn(L('초기화','Reset'),'reset(view)',false,'link-btn')+'</div><div class="filter-title">'+L('연구 분야','Research areas')+'</div><div class="taxonomy-tree">'+groups.map((g,i)=>btn('<span class="tax-left"><i class="dot" style="background:'+g[2]+'"></i>'+name(i)+'</span><span class="count-pill">'+pool.filter(p=>p.g===i).length+'</span>','group=group==='+i+'?-1:'+i+';tag=\'\';render()',group===i,'tax-l1-btn')).join('')+'</div>'+section(L('공지 유형','Announcement'),['new','cross','replace','replace-cross'].map(k=>btn(k,"kind=kind==='"+k+"'?'':'"+k+"';render()",kind===k)).join(''))+section(L('수집 기간','Period'),[0,7,14,30,90].map(d=>btn(d?d+'d':L('전체','All'),'month=date=\'\';days='+d+';render()',days===d&&!date&&!month)).join(''))+section(L('세부 주제','Topics'),groups.flatMap(g=>Object.keys(g[3])).filter(k=>pool.some(p=>(group<0||p.g===group)&&p.tags.includes(k))).map(k=>btn(k,"tag=tag==='"+k+"'?'':'"+k+"';render()",tag===k)).join(''))
+ $('count').textContent=number(rows.length)+(full?L('건',' notices'):L('편',' papers'))
  $('filters').innerHTML=[[group>=0?name(group):'','group=-1'],[tag,"tag=''"],[kind,"kind=''"],[date,"date=''"],[days?days+'d':'','days=0']].filter(x=>x[0]).map(([x,a])=>btn(x+' ×',a+';render()',true)).join(' ')
  page=Math.max(0,Math.min(n,Math.ceil(rows.length/50)-1))
  $('pages').innerHTML=''
@@ -67,10 +78,10 @@ function render(n=0){
   }
   const dates={}
   for(let p of rows)dates[p.d]=(dates[p.d]||0)+1
-  $('list').innerHTML='<div id="chart">'+chart(L('연구 분야별 논문','Papers by area'),groups.map((g,i)=>[name(i),rows.filter(p=>p.g===i).length,g[2],'group='+i]).sort((a,b)=>b[1]-a[1]))+chart(L('수집일별 논문 · 최근 30회','Papers by date · latest 30'),Object.keys(dates).sort().reverse().slice(0,30).map(d=>[d,dates[d],'var(--sky)',"date='"+d+"'"]))+'</div>'
+  $('list').innerHTML='<div id="chart">'+chart(L('연구 분야별 분포','By area'),groups.map((g,i)=>[name(i),rows.filter(p=>p.g===i).length,g[2],'group='+i]).sort((a,b)=>b[1]-a[1]))+chart(L('수집일별 분포 · 최근 30회','By date · latest 30'),Object.keys(dates).sort().reverse().slice(0,30).map(d=>[d,dates[d],'var(--sky)',"date='"+d+"'"]))+'</div>'
   return
  }
- $('list').innerHTML='<table class="feed-table"><thead><tr>'+[L('수집일','Date'),L('연구 분야','Area'),L('논문 제목 · 주제','Paper · Topics'),'arXiv','☆'].map((x,i)=>'<th style="width:'+['105px','130px','auto','118px','48px'][i]+'">'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.slice(page*50,page*50+50).map(p=>'<tr onclick="openPaper('+p.idx+')"><td class="col-date">'+p.d+'<div class="meta">'+p.k+'</div></td><td><span class="l1-badge" style="color:'+groups[p.g][2]+';background:'+groups[p.g][2]+'15">'+name(p.g)+'</span></td><td><button class="paper">'+esc(p.t)+'</button><div class="meta">'+p.tags.slice(0,5).join('　·　')+'</div></td><td><a onclick="event.stopPropagation()" target="_blank" rel="noopener" href="https://arxiv.org/abs/'+p.id+'">'+p.id+' ↗</a></td><td>'+btn(saved.has(p.id)?'★':'☆',"event.stopPropagation();star('"+p.id+"')",false,'star')+'</td></tr>').join('')+'</tbody></table>'
+ $('list').innerHTML='<table class="feed-table"><thead><tr>'+[L('수집일','Date'),L('연구 분야','Area'),L('논문 제목 · 주제','Paper · Topics'),'arXiv','☆'].map((x,i)=>'<th style="width:'+['105px','130px','auto','118px','48px'][i]+'">'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.slice(page*50,page*50+50).map(p=>'<tr onclick="openPaper('+p.idx+')"><td class="col-date">'+p.d+'<div class="meta">'+p.k+' · v'+p.v+'</div></td><td><span class="l1-badge" style="color:'+groups[p.g][2]+';background:'+groups[p.g][2]+'15">'+name(p.g)+'</span></td><td><button class="paper">'+esc(p.t)+'</button><div class="meta">'+p.tags.slice(0,5).join('　·　')+'</div></td><td><a onclick="event.stopPropagation()" target="_blank" rel="noopener" href="https://arxiv.org/abs/'+p.id+'v'+p.v+'">'+p.id+' ↗</a></td><td>'+btn(saved.has(p.id)?'★':'☆',"event.stopPropagation();star('"+p.id+"')",false,'star')+'</td></tr>').join('')+'</tbody></table>'
  if(rows.length>50)$('pages').innerHTML=(page?btn('←','render(page-1);scrollTo(0,0)'):'')+(page+1)+' / '+Math.ceil(rows.length/50)+(rows.length>(page+1)*50?btn('→','render(page+1);scrollTo(0,0)'):'')
 }
 function theme(t){
@@ -82,12 +93,22 @@ $('theme').onclick=()=>theme(localStorage.roTheme==='light'?'dark':'light')
 $('mobile').onclick=()=>{$('rail').classList.toggle('open');scrollTo(0,0)}
 $('detail').onclick=e=>{if(e.clientX<$('detail').getBoundingClientRect().left)$('detail').close()}
 $('about').onclick=()=>{
- $('detail').innerHTML=btn('✕','this.closest(&quot;dialog&quot;).close()',false,'btn')+'<h2>arXiv Robotics Radar</h2><p>'+L('초기 자료는 2026년 11월 26일부터 12월 25일까지 수집한 cs.RO 공지 일부입니다. 매일 한국 시간 15시 17분에 공식 RSS를 확인합니다. 날짜는 초기 자료의 수신일 또는 피드 발행일이며, 같은 ID는 수집한 최고 버전만 표시합니다.','Seeded with a subset of cs.RO announcements received Nov 26 – Dec 25, 2026. Daily RSS check at 15:17 KST. Dates reflect receipt or feed publication. Only the highest observed version per ID is shown.')+'</p><p>'+L('분야와 주제는 제목과 초록 일부에서 키워드로 추정합니다. 별표는 현재 브라우저에만 저장됩니다.','Areas and topics are keyword estimates from titles and excerpts. Stars stay in this browser.')+'</p><a href="https://rss.arxiv.org/rss/cs.RO">arXiv cs.RO RSS ↗</a><p>Thank you to arXiv for use of its open access interoperability. This site is independent of arXiv.</p>'
+ $('detail').innerHTML=btn('✕','this.closest(&quot;dialog&quot;).close()',false,'btn')+'<h2>arXiv Robotics Radar</h2><p>'+L('2024년 12월 30일부터 2026년 12월 25일까지 채널의 논문 공지 39,147건을 수집했습니다. 전체 공지에는 반복 공지와 이전 버전도 포함됩니다. 이후 매일 한국 시간 15시 17분에 공식 RSS를 확인합니다. 날짜는 수신일 또는 피드 발행일입니다.','All 39,147 paper notices received Dec 30, 2024 – Dec 25, 2026, including repeats and revisions. Daily official RSS check at 15:17 KST thereafter. Dates reflect receipt or feed publication.')+'</p><p>'+L('분야와 주제는 제목과 초록 일부에서 키워드로 추정합니다. 별표는 현재 브라우저에만 저장됩니다.','Areas and topics are keyword estimates from titles and excerpts. Stars stay in this browser.')+'</p><a href="https://rss.arxiv.org/rss/cs.RO">arXiv cs.RO RSS ↗</a><p>Thank you to arXiv for use of its open access interoperability. This site is independent of arXiv.</p>'
  $('detail').showModal()
 }
 fetch('papers.json',{cache:'no-cache'}).then(r=>r.json()).then(d=>{
- data=d;all=d.papers.map((p,i)=>classify({...p,idx:i}))
- $('searchInput').oninput=$('sort').onchange=()=>render()
+ data=d
+ const byID=new Map()
+ records=d.papers.map((p,i)=>{
+  p.idx=i
+  if(!byID.has(p.id)||byID.get(p.id).v<p.v)byID.set(p.id,p)
+  return classify(p)
+ })
+ unique=[...byID.values()].sort((a,b)=>a.idx-b.idx)
+ months=[...new Set(records.map(p=>p.d.slice(0,7)))]
+ let timer
+ $('searchInput').oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>render(),120)}
+ $('sort').onchange=()=>render()
  for(const l of ['ko','en'])$(l).onclick=()=>{
   lang=localStorage.lang=l;url.searchParams.set('lang',l);history.replaceState(null,'',url);render(page)
  }

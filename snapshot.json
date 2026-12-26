@@ -1,0 +1,12 @@
+{
+  "as_of": "2026-12-26",
+  "from_kst": "2024-12-30",
+  "through_kst": "2026-12-25",
+  "notices": 39147,
+  "ids": 27581,
+  "versions": 38806,
+  "files": 1,
+  "path": "docs/papers.json",
+  "normalized_bytes": 23470332,
+  "sha256": "226461a2f4199a4cd0927866f9fbd227832bb5bc7e52dd326a4999affe665290"
+}

@@ -6,16 +6,24 @@ from email.utils import parsedate_to_datetime
 KST = datetime.timezone(datetime.timedelta(hours=9))
 file = Path('docs/papers.json')
 db = json.loads(file.read_text(encoding='utf8'))['papers'] if file.exists() else []
-index = {p['id']:p for p in db}
+seen = {(p['id'],p['v'],p['k']) for p in db}
+
+def validate(p):
+    assert set(p)=={'id','v','k','d','t','b'}
+    assert type(p['v']) is int and p['v']>0
+    datetime.date.fromisoformat(p['d'])
+    assert re.fullmatch(r'\d{4}\.\d{4,5}',p['id']) and p['t']
+    assert p['k'] in ('new','cross','replace','replace-cross')
+    assert not re.search(r'slack\.com|zapier\.com|Message TS:|xox[bp]-|[\w.-]+@[\w.-]+\.',str(p),re.I)
 
 def add(p):
     for key in ('b','t'):
-        p[key] = ' '.join(html.unescape(p[key]).split())
-    assert re.fullmatch(r'\d{4}\.\d{4,5}',p['id']) and p['t']
-    assert p['k'] in ('new','cross','replace','replace-cross')
-    assert not re.search(r'slack\.com|Message TS:|xox[bp]-|[\w.-]+@[\w.-]+\.',str(p),re.I)
-    if p['id'] not in index or index[p['id']]['v'] < p['v']:
-        index[p['id']] = p
+        p[key] = re.sub(r'[\w.+-]+@[\w.-]+\.\w+', '[contact omitted]', ' '.join(html.unescape(p[key]).split()))
+    validate(p)
+    key = p['id'],p['v'],p['k']
+    if key not in seen:
+        db.append(p)
+        seen.add(key)
 
 def parse(xml):
     ch = ET.fromstring(xml).find('channel')
@@ -31,13 +39,15 @@ def parse(xml):
     return day
 
 if __name__ == '__main__':
-    if '--seed' in sys.argv:
-        for path in Path('..').glob('s[0-9]*.json'):
-            for p in json.loads(path.read_text(encoding='utf-8-sig')):
-                add(p)
     with urllib.request.urlopen('https://rss.arxiv.org/rss/cs.RO',timeout=60) as r:
         feed = parse(r.read())
-    papers = sorted(index.values(),key=lambda p:(p['d'],p['id']),reverse=True)
-    assert papers
+    papers = sorted(db,key=lambda p:(p['d'],p['id'],p['v']),reverse=True)
+    assert len(papers)>=39147
+    for p in papers:
+        validate(p)
     print(len(papers),papers[-1]['d'],papers[0]['d'],feed)
-    file.write_text(json.dumps(dict(checked=datetime.datetime.now(KST).isoformat(timespec='minutes'),feed=feed,papers=papers),ensure_ascii=False,indent=1)+'\n',encoding='utf8')
+    meta = dict(checked=datetime.datetime.now(KST).isoformat(timespec='minutes'),feed=feed)
+    with file.open('w',encoding='utf8',newline='\n') as out:
+        out.write(json.dumps(meta)[:-1]+', "papers":[\n')
+        out.write(',\n'.join(json.dumps(p,ensure_ascii=False,separators=(',',':')) for p in papers))
+        out.write('\n]}\n')
