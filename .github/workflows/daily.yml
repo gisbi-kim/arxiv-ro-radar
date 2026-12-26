@@ -19,9 +19,18 @@ jobs:
         run: |
           python3 sync.py || (sleep 30 && python3 sync.py)
           python3 affiliations.py
+      - name: Check missing affiliations on PDF first pages
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        timeout-minutes: 18
+        run: |
+          python3 -m pip install --disable-pip-version-check pymupdf==1.27.2
+          python3 pdf_affiliations.py
+      - name: Save archive
+        run: |
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          git add docs/papers.json affiliations.json
+          git add docs/papers.json affiliations.json pdf-checked.json
           if ! git diff --cached --quiet; then
             git commit -m "Refresh cs.RO archive"
             git push

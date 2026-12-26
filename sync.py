@@ -14,11 +14,11 @@ def validate(p):
     datetime.date.fromisoformat(p['d'])
     assert re.fullmatch(r'\d{4}\.\d{4,5}',p['id']) and p['t']
     assert p['k'] in ('new','cross','replace','replace-cross')
-    assert not re.search(r'slack\.com|zapier\.com|Message TS:|xox[bp]-|[\w.-]+@[\w.-]+\.',str(p),re.I)
+    assert not re.search(r'slack\.com|zapier\.com|Message TS:|xox[bp]-|[\w.+-]+@[\w.-]+\.[^\W\d_]{2,}\b',str(p),re.I)
 
 def add(p):
     for key in ('b','t'):
-        p[key] = re.sub(r'[\w.+-]+@[\w.-]+\.\w+', '[contact omitted]', ' '.join(html.unescape(p[key]).split()))
+        p[key] = re.sub(r'[\w.+-]+@[\w.-]+\.[^\W\d_]{2,}\b', '[contact omitted]', ' '.join(html.unescape(p[key]).split()))
     validate(p)
     key = p['id'],p['v'],p['k']
     if key not in seen:
@@ -35,7 +35,7 @@ def parse(xml):
         if not m:
             raise ValueError('Unexpected RSS description format')
         pid,v,k,b = m.groups()
-        add(dict(id=pid,v=int(v or 1),k=k,b=b[:500]+('…' if len(b)>500 else ''),t=item.findtext('title'),d=day))
+        add(dict(id=pid,v=int(v or 1),k=k,b=b,t=item.findtext('title'),d=day))
     return day
 
 if __name__ == '__main__':

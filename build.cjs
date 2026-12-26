@@ -7,8 +7,11 @@ const read=name=>fs.readFileSync('docs/'+name,'utf8')
 const {checked,papers}=JSON.parse(read('papers.json'))
 const institutions=JSON.parse(fs.readFileSync('affiliations.json','utf8'))
 const renderText=require('./math.cjs')
+const summarize=require('./summary.cjs')
+const {gzipSync}=require('node:zlib')
 const byID=new Map()
 for(const p of papers){
+ summarize(p)
  classify(p)
  for(const key of ['t','b']){
   const rendered=renderText(p[key])
@@ -51,6 +54,7 @@ for(const [period,rows] of buckets){
  const file=period+'-'+createHash('sha256').update(json).digest('hex').slice(0,16)+'.json'
  files.push(file)
  fs.writeFileSync('dist/'+file,json)
+ fs.writeFileSync('dist/'+file+'.gz',gzipSync(json))
 }
 const ids=new Set([...unique.slice(0,50),...papers.slice(0,50)].map(p=>p.id))
 const first=[]
