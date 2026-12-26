@@ -4,7 +4,7 @@ let lang=url.searchParams.get('lang')||localStorage.lang||'ko'
 const L=(ko,en)=>lang==='ko'?ko:en
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const sizes=[10,25,50,100,200,500,1000]
-let pageSize=sizes.find(k=>k===Number(localStorage.roPageSize))||50
+let pageSize=sizes.find(k=>k===Number(localStorage.roPageSize))||1000
 const saved=new Set(JSON.parse(localStorage.roStars||'[]'))
 let records,unique,months,archive=false,month='',data,all,view=url.searchParams.get('view')==='stats'?2:0,group=-1,tag='',kind='',days=0,date='',page=0
 const name=i=>groups[i][lang==='ko'?0:1]
