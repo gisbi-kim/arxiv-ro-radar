@@ -11,6 +11,7 @@ const groups=[
 // Additional topics can annotate any paper. Use them for the primary area
 // only when the original classifier found no title or excerpt match.
 const extra=[
+ [0,'Ego-motion',/\bego[- ]?(?:motion|velocity|speed)|\bego[- ]vehicle (?:speed|velocity)|\bself[- ]motion estimat/i],
  [0,'Radar · Sonar',/\b(?:radars?|sonar|doppler)\b/i],
  [0,'Registration',/point (?:set|matching)|scan[- ]to[- ]scan|(?:image|scan|cloud|rigid|map|geometric|multimodal|point set) registration|geometric alignment|image matching|feature matching|loop detection|visual (?:place|relocali)|map matching|spatial mapping|robot mapping|map building|localisation/i],
  [0,'Estimation',/state estimat|\bpose (?:estimat|graph|error|recover|prediction)|inertial|kalman|factor graph|sensor fusion|attitude estimat|\b(?:gnss|imu|rtk|ekf|vio|uwb)\b|extrinsic calibration|bundle adjustment/i],
@@ -45,6 +46,15 @@ const classify=p=>{
   }
  }
  const topics=matches.concat(additional)
+ // Prefer the sensing task over the learning method, without overriding
+ // existing application areas such as navigation or manipulation.
+ if(topics[0]?.i===3||topics[0]?.i===0){
+  const direct=additional.filter(r=>['Ego-motion','Radar · Sonar'].includes(r.key)&&r.re.test(p.t))
+  if(direct.length){
+   for(const r of direct)topics.splice(topics.indexOf(r),1)
+   topics.unshift(...direct)
+  }
+ }
  p.g=topics[0]?.i??groups.length-1
  p.tags=topics.map(x=>x.key)
  return p
