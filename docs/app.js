@@ -3,6 +3,8 @@ const url=new URL(location.href)
 let lang=url.searchParams.get('lang')||localStorage.lang||'ko'
 const L=(ko,en)=>lang==='ko'?ko:en
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const sizes=[10,25,50,100,200,500,1000]
+let pageSize=sizes.find(k=>k===Number(localStorage.roPageSize))||50
 const saved=new Set(JSON.parse(localStorage.roStars||'[]'))
 let records,unique,months,archive=false,month='',data,all,view=0,group=-1,tag='',kind='',days=0,date='',page=0
 const name=i=>groups[i][lang==='ko'?0:1]
@@ -57,6 +59,11 @@ function render(n=0){
  const cutoff=new Date(Date.parse(data.checked.slice(0,10))-(days-1)*86400000).toISOString().slice(0,10)
  $('kpi').innerHTML=[[full?L('전체 공지','All notices'):L('전체 논문','Papers'),stats.total,'','reset()'],[L('최근 7일','Last 7 days'),stats.week,'sky','reset();days=7;render()'],[L('최근 공지 ','Latest ')+latest.slice(5),stats.last,'emerald','reset();date=all[0].d;render()'],[L('보관함','Saved'),saved.size,'amber','reset(1)']].map(([x,y,c,a])=>btn('<span class="kpi-label">'+x+'</span><span class="kpi-value accent-'+c+'">'+number(y)+'</span>',a,false,'kpi-card clickable')).join('')
  $('searchInput').placeholder=L('제목, 초록, 키워드, arXiv ID 검색  /','Search title, abstract, keyword or ID  /')
+ const sizeMenu=$('pageSize')
+ sizeMenu.hidden=view===2
+ sizeMenu.setAttribute('aria-label',L('페이지당 보기','Items per page'))
+ sizeMenu.innerHTML=sizes.map(k=>'<option value="'+k+'">'+L(number(k)+(full?'건씩 보기':'편씩 보기'),number(k)+' / page')+'</option>').join('')
+ sizeMenu.value=pageSize
  let sort=$('sort').selectedIndex===1
  $('sort').innerHTML='<option>'+L('최신순','Newest')+'</option><option>'+L('오래된 순','Oldest')+'</option>'
  $('sort').selectedIndex=+sort
@@ -65,6 +72,8 @@ function render(n=0){
  const preview=!archiveReady&&!filtered
  const pool=all.filter(p=>(!month||p.d.startsWith(month))&&(view!==1||saved.has(p.id))&&(!kind||p.k===kind)&&(!days||p.d>=cutoff)&&(!date||date===p.d)&&(!words[0]||words.every(w=>(p.search??=[p.id,p.t,p.b,...p.tags].join(' ').toLowerCase()).includes(w))))
  const rows=pool.filter(p=>(group<0||p.g===group)&&(!tag||p.tags.includes(tag)))
+ // The inline snapshot also contains older versions for the detail dialog.
+ if(preview&&rows.length>50)rows.length=50
  if(sort)rows.reverse()
  const section=(x,b)=>'<div class="filter-group"><div class="filter-title">'+x+'</div><div class="chip-row">'+b+'</div></div>'
  $('rail').innerHTML='<div class="rail-header">'+L('필터','Filters')+btn(L('초기화','Reset'),'reset(view)',false,'link-btn')+'</div><div class="filter-title">'+L('연구 분야','Research areas')+'</div><div class="taxonomy-tree">'+groups.map((g,i)=>btn('<span class="tax-left"><i class="dot" style="background:'+g[2]+'"></i>'+name(i)+'</span><span class="count-pill">'+preview?stats.counts[i]:pool.filter(p=>p.g===i).length+'</span>','group=group==='+i+'?-1:'+i+';tag=\'\';render()',group===i,'tax-l1-btn')).join('')+'</div>'+section('<button class="type-trigger" aria-haspopup="dialog" aria-controls="typeHelp" onclick="showTypes()">'+L('공지 유형','Announcement')+' <span aria-hidden="true">?</span></button>',announcementTypes.map(([k])=>btn(k,"kind=kind==='"+k+"'?'':'"+k+"';render()",kind===k)).join(''))+section(L('수집 기간','Period'),[0,7,14,30,90].map(d=>btn(d?d+'d':L('전체','All'),'month=date=\'\';days='+d+';render()',days===d&&!date&&!month)).join(''))+section(L('세부 주제','Topics'),groups.flatMap(g=>Object.keys(g[3])).filter(k=>preview||pool.some(p=>(group<0||p.g===group)&&p.tags.includes(k))).map(k=>btn(k,"tag=tag==='"+k+"'?'':'"+k+"';render()",tag===k)).join(''))
@@ -77,7 +86,7 @@ function render(n=0){
   return
  }
  $('filters').innerHTML=[[group>=0?name(group):'','group=-1'],[tag,"tag=''"],[kind,"kind=''"],[date,"date=''"],[days?days+'d':'','days=0']].filter(x=>x[0]).map(([x,a])=>btn(x+' ×',a+';render()',true)).join(' ')
- page=Math.max(0,Math.min(n,Math.ceil(total/50)-1))
+ page=Math.max(0,Math.min(n,Math.ceil(total/pageSize)-1))
  $('pages').innerHTML=''
  if(!rows.length){$('list').innerHTML='<div class="empty-cell">'+(view===1&&!saved.size?L('☆를 눌러 이 브라우저에 논문을 보관하세요.','Click ☆ to save papers in this browser.'):L('조건에 맞는 논문이 없습니다.','No matching papers.'))+'</div>';return}
  if(view===2){
@@ -90,8 +99,8 @@ function render(n=0){
   $('list').innerHTML='<div id="chart">'+chart(L('연구 분야별 분포','By area'),groups.map((g,i)=>[name(i),rows.filter(p=>p.g===i).length,g[2],'group='+i]).sort((a,b)=>b[1]-a[1]))+chart(L('수집일별 분포 · 최근 30회','By date · latest 30'),Object.keys(dates).sort().reverse().slice(0,30).map(d=>[d,dates[d],'var(--sky)',"date='"+d+"'"]))+'</div>'
   return
  }
- $('list').innerHTML='<table class="feed-table"><thead><tr>'+[L('수집일','Date'),L('연구 분야','Area'),L('논문 제목 · 주제','Paper · Topics'),'arXiv','☆'].map((x,i)=>'<th style="width:'+['105px','130px','auto','118px','48px'][i]+'">'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.slice(page*50,page*50+50).map(p=>'<tr onclick="openPaper('+p.idx+')"><td class="col-date">'+p.d+'<div class="meta">'+p.k+' · v'+p.v+'</div></td><td><span class="l1-badge" style="color:'+groups[p.g][2]+';background:'+groups[p.g][2]+'15">'+name(p.g)+'</span></td><td><button class="paper">'+esc(p.t)+'</button><div class="meta">'+p.tags.slice(0,5).join('　·　')+'</div></td><td><a onclick="event.stopPropagation()" target="_blank" rel="noopener" href="https://arxiv.org/abs/'+p.id+'v'+p.v+'">'+p.id+' ↗</a></td><td>'+btn(saved.has(p.id)?'★':'☆',"event.stopPropagation();star('"+p.id+"')",false,'star')+'</td></tr>').join('')+'</tbody></table>'
- if(total>50)$('pages').innerHTML=(page?btn('←','render(page-1);scrollTo(0,0)'):'')+(page+1)+' / '+Math.ceil(total/50)+(total>(page+1)*50?btn('→','render(page+1);scrollTo(0,0)'):'')
+ $('list').innerHTML='<table class="feed-table"><thead><tr>'+[L('수집일','Date'),L('연구 분야','Area'),L('논문 제목 · 주제','Paper · Topics'),'arXiv','☆'].map((x,i)=>'<th style="width:'+['105px','130px','auto','118px','48px'][i]+'">'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.slice(page*pageSize,(page+1)*pageSize).map(p=>'<tr onclick="openPaper('+p.idx+')"><td class="col-date">'+p.d+'<div class="meta">'+p.k+' · v'+p.v+'</div></td><td><span class="l1-badge" style="color:'+groups[p.g][2]+';background:'+groups[p.g][2]+'15">'+name(p.g)+'</span></td><td><button class="paper">'+esc(p.t)+'</button><div class="meta">'+p.tags.slice(0,5).join('　·　')+'</div></td><td><a onclick="event.stopPropagation()" target="_blank" rel="noopener" href="https://arxiv.org/abs/'+p.id+'v'+p.v+'">'+p.id+' ↗</a></td><td>'+btn(saved.has(p.id)?'★':'☆',"event.stopPropagation();star('"+p.id+"')",false,'star')+'</td></tr>').join('')+'</tbody></table>'
+ if(total>pageSize)$('pages').innerHTML=(page?btn('←','render(page-1);scrollTo(0,0)'):'')+(page+1)+' / '+Math.ceil(total/pageSize)+(total>(page+1)*pageSize?btn('→','render(page+1);scrollTo(0,0)'):'')
 }
 function theme(t){
  document.documentElement.dataset.theme=localStorage.roTheme=t
@@ -116,6 +125,12 @@ function start(snapshot){
  install(data.first)
  let timer
  $('searchInput').oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>render(),120)}
+ $('pageSize').onchange=e=>{
+  const offset=page*pageSize
+  pageSize=Number(e.target.value)
+  localStorage.roPageSize=pageSize
+  render(Math.floor(offset/pageSize))
+ }
  $('sort').onchange=()=>render()
  for(const l of ['ko','en'])$(l).onclick=()=>{
   lang=localStorage.lang=l;url.searchParams.set('lang',l);history.replaceState(null,'',url);render(page)
