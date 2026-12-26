@@ -1,5 +1,46 @@
 // Stable link values use arXiv IDs and institution names, never row offsets.
 let restoring=false, editKey='', searchTimer, activePaper='', pendingRankPage=0
+let panel=''
+const positions=new Map()
+let entry=history.state?.radar||crypto.randomUUID()
+function rememberPosition(){
+ positions.set(entry,{y:scrollY,rail:$('rail').scrollTop,detail:$('detail').scrollTop,
+  mobile:$('rail').classList.contains('open')})
+ if(positions.size>300)positions.delete(positions.keys().next().value)
+}
+function setupNavigation(){
+ history.scrollRestoration='manual'
+ history.replaceState({...history.state,radar:entry},'',location.href)
+ // Capture before the handler redraws a shorter list or moves to the top.
+ for(const event of ['click','input','change','keydown']){
+  document.addEventListener(event,rememberPosition,true)
+ }
+ document.addEventListener('focusout',()=>{editKey=''})
+ window.addEventListener('popstate',()=>{
+  rememberPosition()
+  entry=history.state?.radar||crypto.randomUUID()
+  restoreLink()
+  const pos=positions.get(entry)
+  $('rail').classList.toggle('open',!!pos?.mobile)
+  $('rail').scrollTop=pos?.rail||0
+  $('detail').scrollTop=pos?.detail||0
+  scrollTo(0,pos?.y||0)
+ })
+ for(const dialog of [$('detail'),$('typeHelp')]){
+  dialog.onclose=()=>{
+   if(document.querySelector('dialog[open]')||(!activePaper&&!panel))return
+   // Close the entire version stack, but never leave a directly opened link.
+   const depth=history.state?.overlayDepth||0
+   if(depth){history.go(-depth);return}
+   activePaper=panel=''
+   syncLink('',true)
+  }
+ }
+}
+function showPanel(name){
+ panel=name
+ syncLink()
+}
 const views=['feed','saved','stats']
 const rankSizes=[20,50,100,500,1000]
 function linkState(){
@@ -33,6 +74,7 @@ function linkState(){
  }else set('scope',view===0&&archive&&'all')
  for(const e of rankFilters)q.append(e.country?'country':'org',e.key)
  set('paper',activePaper)
+ set('help',panel)
  return u.href
 }
 function syncLink(edit='',replace=false){
@@ -40,7 +82,10 @@ function syncLink(edit='',replace=false){
  const next=linkState()
  if(next===location.href)return
  const method=replace||(edit&&edit===editKey)?'replaceState':'pushState'
- history[method](null,'',next)
+ const pushing=method==='pushState'
+ if(pushing)entry=crypto.randomUUID()
+ const overlayDepth=(activePaper||panel)?(history.state?.overlayDepth||0)+Number(pushing):0
+ history[method]({radar:entry,overlayDepth},'',next)
  editKey=edit
 }
 function readLink(){
@@ -88,6 +133,7 @@ function readLink(){
   }
  }
  activePaper=get('paper')
+ panel=!activePaper&&['source','scope','types'].includes(get('help'))?get('help'):''
 }
 function paperKey(p){return p.id+'v'+p.v+'_'+p.d+'_'+p.k}
 function restoreLink(read=true){
@@ -100,6 +146,9 @@ function restoreLink(read=true){
    readLink()
   }
   render(page)
+  if(read&&panel==='source')$('about').onclick()
+  if(read&&panel==='scope')$('scopeHelp').onclick()
+  if(read&&panel==='types')showTypes()
   if(activePaper&&archiveReady){
    const p=records.find(row=>paperKey(row)===activePaper)
    if(p)openPaper(p.idx)

@@ -137,6 +137,7 @@ function showScopeHelp(full){
   '</dd></dl><div class="scope-example">'+L('한 논문의 v1, v2, v3가 한 번씩 공지됐다면','If v1, v2 and v3 of a paper were each announced once')+
   '<br>'+latest+' <strong>'+L('1편','1 paper')+'</strong> (v3) &nbsp; · &nbsp; '+notices+' <strong>'+L('3건','3 notices')+'</strong> (v1, v2, v3)</div>'
  dialog.showModal()
+ showPanel('scope')
 }
 function showTypes(){
  const dialog=$('typeHelp')
@@ -144,6 +145,7 @@ function showTypes(){
   announcementTypes.map(([key,ko,desc,en,description])=>'<dt><span>'+key+'</span> '+L(ko,en)+'</dt><dd>'+L(desc,description)+'</dd>').join('')+
   '</dl><a href="https://info.arxiv.org/help/cross.html" target="_blank" rel="noopener">'+L('arXiv 교차 등록 안내','arXiv cross-listing guide')+' ↗</a> · <a href="https://info.arxiv.org/help/replace.html" target="_blank" rel="noopener">'+L('수정본 안내','Revision guide')+' ↗</a>'
  dialog.showModal()
+ showPanel('types')
 }
 $('typeHelp').onclick=e=>{
  const r=e.currentTarget.getBoundingClientRect()
@@ -304,6 +306,7 @@ $('detail').onclick=e=>{if(e.clientX<$('detail').getBoundingClientRect().left)$(
 $('about').onclick=()=>{
  $('detail').innerHTML=btn('✕','this.closest(&quot;dialog&quot;).close()',false,'btn')+'<h2>arXiv Robotics Radar</h2><p>'+L('2024년 12월 30일부터 2026년 12월 25일까지 채널의 논문 공지 39,147건을 수집했습니다. 전체 공지에는 반복 공지와 이전 버전도 포함됩니다. 이후 매일 한국 시간 15시 17분에 공식 RSS를 확인합니다. 날짜는 수신일 또는 피드 발행일입니다.','All 39,147 paper notices received Dec 30, 2024 – Dec 25, 2026, including repeats and revisions. Daily official RSS check at 15:17 KST thereafter. Dates reflect receipt or feed publication.')+'</p><p>'+L('검색은 제목, 전체 초록, arXiv ID, 세부 분야, 주제 태그와 상위 5개 소속기관명을 대상으로 합니다. 띄어 쓴 검색어가 모두 포함된 논문을 찾으며 PDF 본문은 검색하지 않습니다. TL;DR은 해당 버전의 초록에서 자동으로 고른 핵심 문장입니다. 분야와 주제는 제목과 초록의 키워드로 추정합니다. 별표는 현재 브라우저에만 저장됩니다.','Search matches all words across the title, full abstract, arXiv ID, subfield, topic tags and top five institutions. It excludes PDF body text. TL;DR selects one key sentence from each version’s abstract. Areas and topics are keyword estimates from titles and abstracts. Stars stay in this browser.')+'</p><a href="https://rss.arxiv.org/rss/cs.RO">arXiv cs.RO RSS ↗</a><p>Thank you to arXiv for use of its open access interoperability. This site is independent of arXiv.</p>'
  $('detail').showModal()
+ showPanel('source')
 }
 let archiveReady=false
 function install(rows){
@@ -314,10 +317,7 @@ function start(snapshot){
  data=snapshot
  months=data.months
  install(data.first)
- window.addEventListener('popstate',()=>restoreLink())
- $('detail').onclose=()=>{
-  if(!$('detail').open&&activePaper){activePaper='';syncLink('',true)}
- }
+ setupNavigation()
  $('searchInput').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>render(0,'q'),120)}
  $('pageSize').onchange=e=>{
   const offset=page*pageSize

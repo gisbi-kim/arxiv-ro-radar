@@ -1,6 +1,6 @@
 # arXiv Robotics Radar
 
-[Open the radar](https://gisbi-kim.github.io/arxiv-ro-radar/?lang=ko) to search robotics paper announcements, filter by field or topic, read abstracts, and explore counts. Copy the address bar to share a search, filters, ranking, chart or specific paper version. Browser Back and Forward restore these views. Search terms are visible in the URL. Saved paper IDs stay in browser storage, so a Saved link uses the recipient’s own collection. The bilingual interface adapts the stylesheet and interaction patterns of [Robotics-Worldwide Radar](https://github.com/gisbi-kim/robotics-worldwide-radar).
+[Open the radar](https://gisbi-kim.github.io/arxiv-ro-radar/?lang=ko) to search robotics paper announcements, filter by field or topic, read abstracts, and explore counts. Copy the address bar to share a search, filters, ranking, chart or specific paper version. Browser Back and Forward restore these views and their scroll positions during navigation. Closing a paper returns to the list even after viewing several versions. Help panels also support Back and Forward. Search terms are visible in the URL. Saved paper IDs stay in browser storage, so a Saved link uses the recipient’s own collection. The bilingual interface adapts the stylesheet and interaction patterns of [Robotics-Worldwide Radar](https://github.com/gisbi-kim/robotics-worldwide-radar).
 
 ## Data and scope
 
