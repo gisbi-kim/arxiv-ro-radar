@@ -32,6 +32,8 @@ During daily sync, affiliations.py checks up to 400 recent gaps and rotates thro
 
 ## Local checks
 
+The build converts inline TeX in titles and abstract excerpts to Unicode, simple scripts or native MathML using KaTeX with trusted commands disabled. Original source strings stay available for search. Unsupported or incomplete formulas may remain as source text.
+
 Run Node 20+ and Python 3.11+. The build embeds the latest 50 papers, their history, counts, styles and scripts into one HTML response. Full-text search and filters use preclassified quarterly JSON files loaded in the background. Their content-based filenames let browsers reuse unchanged quarters. The original papers.json remains available for direct downloads. A failed background request leaves the first page readable with a retry button.
 
 Run from the repository root.

@@ -6,9 +6,14 @@ if(fields.length!==groups.length)throw Error('Missing subfield definitions')
 const read=name=>fs.readFileSync('docs/'+name,'utf8')
 const {checked,papers}=JSON.parse(read('papers.json'))
 const institutions=JSON.parse(fs.readFileSync('affiliations.json','utf8'))
+const renderText=require('./math.cjs')
 const byID=new Map()
 for(const p of papers){
  classify(p)
+ for(const key of ['t','b']){
+  const rendered=renderText(p[key])
+  if(rendered)p[key+'Html']=rendered
+ }
  p.sub=subfield(p)
  if(!fields[p.g]?.[p.sub])throw Error("Invalid subfield for "+p.id)
  if(institutions[p.id])p.org=institutions[p.id]
