@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.request import urlopen
 import json, re, time, unicodedata
 import xml.etree.ElementTree as ET
-from affiliations import rank, save
+from affiliations import rank, save, attach_people
 
 def clean(s):
     s = unicodedata.normalize('NFKC', s)
@@ -115,6 +115,7 @@ def parse(blocks,authors,version,lookup):
     result=rank(linked,'v'+str(version))
     if result:
         result['countries']=[next(iter(regions[o])) if len(regions[o])==1 else '' for o,_ in result['top']]
+        attach_people(result,linked,[(name,'') for name in authors])
         result['pdf']=True
         return result
 

@@ -25,6 +25,27 @@ def rank(authors, source):
     top = sorted(counts.items(),key=lambda pair:(-pair[1],pair[0].casefold(),pair[0]))[:5]
     return dict(top=top, covered=covered, total=len(authors), source=source)
 
+def attach_people(row, affiliations, people):
+    # Keep only public byline names and optional OpenAlex author identifiers.
+    linked = [[] for _ in row['top']]
+    for orgs, (name, aid) in zip(affiliations, people, strict=True):
+        name = ' '.join((name or '').split())
+        if not name or len(name)>110 or re.search(r'@|https?://|[<>]|www\.|slack\.com|xox[bp]-',name,re.I):
+            continue
+        aid = (aid or '').split('/')[-1]
+        if not re.fullmatch(r'A[0-9]+',aid) or aid in ('A9999999999','A0000000000'):
+            aid=''
+        for i,(org,_) in enumerate(row['top']):
+            if org in orgs:
+                linked[i].append([name,aid])
+    if any(linked):
+        row['people']=linked
+
+def openalex_people(row,work):
+    authors=work['authorships']
+    attach_people(row, [[i['display_name'] for i in a['institutions']] for a in authors],
+                  [(a['author'].get('display_name') or a.get('raw_author_name'),a['author'].get('id')) for a in authors])
+
 def index_titles(papers):
     titles = defaultdict(set)
     for p in papers:
@@ -61,6 +82,7 @@ def matches(batch, works, titles):
                     if re.fullmatch('[A-Z]{2}',code):
                         locations[inst['display_name']].add(code)
             result['countries']=[' '.join(sorted(locations[name])) for name,_ in result['top']]
+            openalex_people(result,w)
             yield pid,result
 
 def save(db):

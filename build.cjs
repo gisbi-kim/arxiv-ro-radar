@@ -9,6 +9,23 @@ const institutions=JSON.parse(fs.readFileSync('affiliations.json','utf8'))
 const reportingCodes=require('./docs/regions.js')
 // Normalize before producing both the instant preview and the full archive.
 for(const org of Object.values(institutions))org.countries=org.countries.map(reportingCodes)
+// Link a name-only byline to OpenAlex only if that institution has one matching ID.
+const identity=new Map()
+const nameKey=name=>name.normalize('NFC').toLowerCase().replace(/[\s.\-]+/g,'')
+function eachByline(fn){
+ for(const org of Object.values(institutions)){
+  org.people?.forEach((list,i)=>{
+   const place=JSON.stringify([org.top[i][0],org.countries[i]])
+   for(const pair of list)fn(pair,place+'|'+nameKey(pair[0]))
+  })
+ }
+}
+eachByline(([,id],k)=>{
+ if(id)identity.set(k,identity.has(k)&&identity.get(k)!==id?'':id)
+})
+eachByline((pair,k)=>{
+ pair[1]=pair[1]||identity.get(k)||'name:'+nameKey(pair[0])
+})
 const renderText=require('./math.cjs')
 const summarize=require('./summary.cjs')
 const {gzipSync}=require('node:zlib')

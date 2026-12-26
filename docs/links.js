@@ -67,12 +67,16 @@ function linkState(){
   set('rankSize',institutionSize!==1000&&institutionSize)
   set('scope',statsArchive?'all':'latest')
   set('chart',!report&&shareMode&&'share')
-  if(report===1||report===2){
+  if(report===1||report===2||report===4){
    set('find',rankQuery)
    set('rankPage',rankPage&&rankPage+1)
   }
  }else set('scope',view===0&&archive&&'all')
- for(const e of rankFilters)q.append(e.country?'country':'org',e.key)
+ for(const e of rankFilters){
+  if(e.author)q.append('author',JSON.stringify([e.org,e.key,e.label]))
+  else q.append(e.country?'country':'org',e.key)
+ }
+ set('names',combineNames&&'group')
  set('paper',activePaper)
  set('help',panel)
  return u.href
@@ -115,6 +119,7 @@ function readLink(){
  month=months.some(m=>m===get('month')||m.slice(0,4)===get('month'))?get('month'):''
  days=num('days',[7,14,30,90],0)
  date=/^\d{4}-\d\d-\d\d$/.test(get('date'))?get('date'):''
+ combineNames=get('names')==='group'
  rankQuery=get('find')
  pendingRankPage=offset('rankPage')
  rankPage=pendingRankPage
@@ -124,6 +129,14 @@ function readLink(){
   if(k==='country'&&/^[A-Z]{2}$/.test(key)){
    const code=reportingCodes(key)
    if(!rankFilters.some(e=>e.country&&e.key===code))rankFilters.push({country:true,key:code})
+  }
+  if(k==='author'){
+   try{
+    const values=JSON.parse(key)
+    if(!Array.isArray(values)||values.length!==3||!values.every(v=>typeof v==='string'))continue
+    const [org,id,label]=values
+    rankFilters.push({author:true,country:false,org,key:id,label})
+   }catch{/* Ignore malformed author links. */}
   }
   if(k==='org'){
    try{

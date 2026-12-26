@@ -745,7 +745,11 @@ body.drawer-open .feed-main { padding-right: min(560px, 46vw); transition: paddi
 }
 
 .country-papers{margin-left:5px}
-.countries-back{margin-bottom:8px}
+.countries-back,.authors-back{margin-bottom:8px}
+.author-mode{display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer}
+.author-mode input{accent-color:var(--sky)}
+.org-authors{background:none;padding:0;text-align:left;overflow-wrap:anywhere}
+.org-authors:hover,.org-authors:focus-visible{color:var(--sky);text-decoration:underline}
 
 .tax-l1-btn .tax-left{flex:1}
 .tree-arrow{color:var(--text-muted);font-size:13px}

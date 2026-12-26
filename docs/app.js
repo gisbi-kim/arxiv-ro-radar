@@ -51,7 +51,7 @@ function orgName(p,org,index){
   const region=esc(countries[L('ko','en')].of(code))
   return '<img class="org-flag" loading="lazy" width="16" height="12" src="./flags/'+code.toLowerCase()+'.svg" alt="'+region+'" title="'+region+'">'
  }).join('')
- return flags+esc(org)
+ return '<button class="org-authors" title="'+L('소속 저자별 순위','Rank authors at this institution')+'" onclick="event.stopPropagation();paperAuthors('+p.idx+','+index+')">'+flags+esc(org)+'</button>'
 }
 function orgLine(p){
  if(!p.org)return '<span class="org-missing">'+L('소속 미확인','Affiliations unavailable')+'</span>'
