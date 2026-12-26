@@ -1,12 +1,11 @@
 const $=id=>document.getElementById(id)
-const url=new URL(location.href)
-let lang=url.searchParams.get('lang')||localStorage.lang||'ko'
+let lang='ko'
 const L=(ko,en)=>lang==='ko'?ko:en
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const sizes=[10,25,50,100,200,500,1000]
 let pageSize=sizes.find(k=>k===Number(localStorage.roPageSize))||1000
 const saved=new Set(JSON.parse(localStorage.roStars||'[]'))
-let records,unique,months,archive=false,month='',data,all,view=url.searchParams.get('view')==='stats'?2:0,group=-1,sub=-1,tag='',kind='',days=0,date='',page=0
+let records,unique,months,archive=false,month='',data,all,view=0,group=-1,sub=-1,tag='',kind='',days=0,date='',page=0
 const name=i=>groups[i][lang==='ko'?0:1]
 const childName=(g,j)=>data.fields[g][j][lang==='ko'?0:1]
 const colors=['#0284c7','#7c3aed','#059669','#db2777','#d97706','#0d9488','#9333ea','#64748b','#c2410c','#4f46e5']
@@ -113,6 +112,8 @@ function openPaper(i){const p=archiveReady?records[i]:records.find(x=>x.idx===i)
  highlightAbstract()
  $('detail').scrollTop=0
  $('detail').showModal()
+ activePaper=paperKey(p)
+ syncLink()
 }
 const announcementTypes=[
  ['new','신규 논문','로봇공학(cs.RO)이 주 분야인 새 논문입니다.','New submission','A new paper with Robotics (cs.RO) as its primary category.'],
@@ -201,7 +202,11 @@ function annualChart(rows,full){
   '<div class="matrix"><table><thead><tr><th>'+(group<0?L('주 연구 분야','Primary area'):L('세부 분야','Subfield'))+'</th>'+periods.map(b=>'<th>'+b.key+'</th>').join('')+'</tr></thead><tbody>'+table+'</tbody></table></div></section>'
 }
 
-function render(n=0){
+function render(n=0,edit=''){
+ drawView(n)
+ if(!restoring)queueMicrotask(()=>syncLink(edit))
+}
+function drawView(n){
  document.documentElement.lang=lang
  $('stamp').textContent='cs.RO · '+data.checked.slice(0,16).replace('T',' ')+' KST'
  for(let l of ['ko','en'])$(l).classList.toggle('active',l===lang)
@@ -309,8 +314,11 @@ function start(snapshot){
  data=snapshot
  months=data.months
  install(data.first)
- let timer
- $('searchInput').oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>render(),120)}
+ window.addEventListener('popstate',()=>restoreLink())
+ $('detail').onclose=()=>{
+  if(!$('detail').open&&activePaper){activePaper='';syncLink('',true)}
+ }
+ $('searchInput').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>render(0,'q'),120)}
  $('pageSize').onchange=e=>{
   const offset=page*pageSize
   pageSize=Number(e.target.value)
@@ -319,14 +327,14 @@ function start(snapshot){
  }
  $('sort').onchange=()=>render()
  for(const l of ['ko','en'])$(l).onclick=()=>{
-  lang=localStorage.lang=l;url.searchParams.set('lang',l);history.replaceState(null,'',url);render(page)
+  lang=localStorage.lang=l;render(page)
  }
  document.onkeydown=e=>{
   if($('typeHelp').open||$('detail').open||e.target.matches('input,select')||e.ctrlKey||e.metaKey)return
   if(e.key==='/'){e.preventDefault();$('searchInput').focus()}
   if(['1','2','3'].includes(e.key)){view=+e.key-1;render()}
  }
- render()
+ restoreLink()
  loadArchive()
 }
 async function loadArchive(){
@@ -355,7 +363,7 @@ async function loadArchive(){
   install(rows)
   archiveReady=true
   $('retry').hidden=true
-  render(page)
+  restoreLink(false)
   performance.mark('archive-ready')
  }catch(error){
   console.error(error)

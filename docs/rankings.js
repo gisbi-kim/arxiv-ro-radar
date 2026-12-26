@@ -1,5 +1,5 @@
 const reports=['volume','institutions','countries','fields']
-let report=Math.max(0,reports.indexOf(new URL(location.href).searchParams.get('report')))
+let report=0
 let institutionSize=1000
 let rankFilters=[],ranking=[],rankPage=0,rankQuery='',rankFull=false
 const regionName=c=>countries[L('ko','en')].of(c)
@@ -36,9 +36,6 @@ function setReport(i){
  report=i
  statsArchive=i?rankFull:volumeFull
  rankQuery=''
- url.searchParams.set('view','stats')
- url.searchParams.set('report',reports[i])
- history.replaceState(null,'',url)
  render()
 }
 function reportTabs(){
@@ -136,11 +133,11 @@ function showRanks(rows,full){
   size.id='institutionSize'
   size.className='select-input compact'
   size.setAttribute('aria-label',L('페이지당 기관 수','Institutions per page'))
-  for(const n of [20,50,100,500,1000]){
+  for(const n of rankSizes){
    size.add(new Option(number(n)+L('개씩 보기',' per page'),n))
   }
   size.value=institutionSize
-  size.onchange=()=>{institutionSize=Number(size.value);rankPage=0;draw()}
+  size.onchange=()=>{institutionSize=Number(size.value);rankPage=0;draw();syncLink()}
   $('rankFind').after(size)
  }
  function draw(){
@@ -148,6 +145,7 @@ function showRanks(rows,full){
   const filtered=list.filter(e=>!q||[e.label,...e.codes,...e.codes.map(c=>countries.en.of(c)),...e.codes.map(c=>countries.ko.of(c))].join(' ').toLowerCase().includes(q))
   const size=report===1?institutionSize:20
   const pages=Math.ceil(filtered.length/size)
+  rankPage=Math.min(rankPage,Math.max(0,pages-1))
   const slice=filtered.slice(rankPage*size,(rankPage+1)*size)
   const head=[L('순위','Rank'),report===1?L('기관','Institution'):L('국가·지역','Country / region'),full?L('공지','Notices'):L('논문','Papers'),L('참여 비율','Share'),L('분야 구성','Research mix'),L('국제 공동','Intl.'),L('상세','Explore')]
   const body=slice.map(e=>{
@@ -161,11 +159,11 @@ function showRanks(rows,full){
   }).join('')
   $('rankTable').innerHTML=!slice.length?'<div class="empty-cell">'+L('검색 결과가 없습니다.','No matches.')+'</div>':'<div class="rank-scroll"><table><thead><tr>'+head.map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div><div class="rank-pager"><button class="chip" id="prevRank" '+(!rankPage?'disabled':'')+'>←</button>'+number(rankPage+1)+' / '+number(pages)+'<button class="chip" id="nextRank" '+(rankPage+1>=pages?'disabled':'')+'>→</button></div>'
   if(slice.length){
-   $('prevRank').onclick=()=>{rankPage--;draw();$('rankFind').scrollIntoView({block:'center'})}
-   $('nextRank').onclick=()=>{rankPage++;draw();$('rankFind').scrollIntoView({block:'center'})}
+   $('prevRank').onclick=()=>{rankPage--;draw();syncLink();$('rankFind').scrollIntoView({block:'center'})}
+   $('nextRank').onclick=()=>{rankPage++;draw();syncLink();$('rankFind').scrollIntoView({block:'center'})}
   }
  }
- rankPage=0
- $('rankFind').oninput=e=>{rankQuery=e.target.value;rankPage=0;draw()}
+ rankPage=restoring?pendingRankPage:0
+ $('rankFind').oninput=e=>{rankQuery=e.target.value;rankPage=0;draw();syncLink('find')}
  draw()
 }

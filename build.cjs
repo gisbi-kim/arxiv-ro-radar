@@ -63,7 +63,7 @@ const snapshot={fields:fields.map(items=>items.map(([ko,en])=>[ko,en])),checked,
 const safe=JSON.stringify(snapshot).replaceAll('<','\\u003c')
 const html=read('index.html')
  .replace('<link rel="stylesheet" href="styles.css?v=3">',()=>'<style>'+read('styles.css')+'</style>')
- .replace('<!--BOOT-->',()=>'<script id="snapshot" type="application/json">'+safe+'</script><script>'+read('topics.js')+'\n'+read('rankings.js')+'\n'+read('app.js')+'</script>')
+ .replace('<!--BOOT-->',()=>'<script id="snapshot" type="application/json">'+safe+'</script><script>'+read('topics.js')+'\n'+read('rankings.js')+'\n'+read('links.js')+'\n'+read('app.js')+'</script>')
 if(!html.includes('id="snapshot"')||html.includes('rel="stylesheet"'))throw Error('Check page template')
 fs.writeFileSync('dist/index.html',html)
 fs.copyFileSync('docs/papers.json','dist/papers.json')

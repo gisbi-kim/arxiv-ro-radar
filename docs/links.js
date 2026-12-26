@@ -1,0 +1,110 @@
+// Stable link values use arXiv IDs and institution names, never row offsets.
+let restoring=false, editKey='', searchTimer, activePaper='', pendingRankPage=0
+const views=['feed','saved','stats']
+const rankSizes=[20,50,100,500,1000]
+function linkState(){
+ const u=new URL(location.href)
+ u.search=''
+ const q=u.searchParams
+ function set(key,value){if(value)q.set(key,value)}
+ set('lang',lang)
+ set('view',view&&views[view])
+ set('q',$('searchInput').value)
+ set('area',group+1)
+ set('sub',sub+1)
+ set('tag',tag)
+ set('type',kind)
+ set('days',days)
+ set('month',month)
+ set('date',date)
+ set('tree',treeMode!=='auto'&&treeMode)
+ set('sort',$('sort').selectedIndex===1&&'oldest')
+ set('size',pageSize)
+ set('page',view!==2&&page&&page+1)
+ if(view===2){
+  set('report',reports[report])
+  set('rankSize',institutionSize!==1000&&institutionSize)
+  set('scope',statsArchive?'all':'latest')
+  set('chart',!report&&shareMode&&'share')
+  if(report===1||report===2){
+   set('find',rankQuery)
+   set('rankPage',rankPage&&rankPage+1)
+  }
+ }else set('scope',view===0&&archive&&'all')
+ for(const e of rankFilters)q.append(e.country?'country':'org',e.key)
+ set('paper',activePaper)
+ return u.href
+}
+function syncLink(edit='',replace=false){
+ if(restoring)return
+ const next=linkState()
+ if(next===location.href)return
+ const method=replace||(edit&&edit===editKey)?'replaceState':'pushState'
+ history[method](null,'',next)
+ editKey=edit
+}
+function readLink(){
+ const q=new URLSearchParams(location.search)
+ const get=k=>q.get(k)||''
+ const num=(k,options,fallback)=>options.includes(+get(k))?+get(k):fallback
+ const offset=k=>Math.max(0,Math.min(parseInt(get(k),10)||1,1000000)-1)
+ lang=['ko','en'].includes(get('lang'))?get('lang'):localStorage.lang==='en'?'en':'ko'
+ view=Math.max(0,views.indexOf(get('view')))
+ report=Math.max(0,reports.indexOf(get('report')))
+ archive=view===0&&get('scope')==='all'
+ volumeFull=true
+ rankFull=false
+ statsArchive=report===0
+ if(view===2&&['all','latest'].includes(get('scope')))statsArchive=get('scope')==='all'
+ shareMode=get('chart')==='share'
+ treeMode=['all','none'].includes(get('tree'))?get('tree'):'auto'
+ $('searchInput').value=get('q')
+ if(!$('sort').options.length)$('sort').append(new Option(),new Option())
+ $('sort').selectedIndex=Number(get('sort')==='oldest')
+ pageSize=num('size',sizes,sizes.includes(+localStorage.roPageSize)?+localStorage.roPageSize:1000)
+ page=offset('page')
+ group=groups[+get('area')-1]?+get('area')-1:-1
+ sub=data.fields[group]?.[+get('sub')-1]?+get('sub')-1:-1
+ tag=groups.some(g=>Object.hasOwn(g[3],get('tag')))?get('tag'):''
+ kind=announcementTypes.some(([k])=>k===get('type'))?get('type'):''
+ month=months.some(m=>m===get('month')||m.slice(0,4)===get('month'))?get('month'):''
+ days=num('days',[7,14,30,90],0)
+ date=/^\d{4}-\d\d-\d\d$/.test(get('date'))?get('date'):''
+ rankQuery=get('find')
+ pendingRankPage=offset('rankPage')
+ rankPage=pendingRankPage
+ institutionSize=num('rankSize',rankSizes,1000)
+ rankFilters=[]
+ for(const [k,key] of q){
+  if(k==='country'&&/^[A-Z]{2}$/.test(key))rankFilters.push({country:true,key})
+  if(k==='org'){
+   try{
+    const pair=JSON.parse(key)
+    if(!Array.isArray(pair)||pair.length!==2||typeof pair[0]!=='string'||typeof pair[1]!=='string')continue
+    const [name,cc]=pair
+    const label=shortNames.has(name)&&!name.includes('(')?name+' ('+shortNames.get(name)+')':name
+    rankFilters.push({country:false,key:JSON.stringify([name,cc]),label})
+   }catch{/* Ignore malformed institution links. */}
+  }
+ }
+ activePaper=get('paper')
+}
+function paperKey(p){return p.id+'v'+p.v+'_'+p.d+'_'+p.k}
+function restoreLink(read=true){
+ clearTimeout(searchTimer)
+ editKey=''
+ restoring=true
+ try{
+  if(read){
+   for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close()
+   readLink()
+  }
+  render(page)
+  if(activePaper&&archiveReady){
+   const p=records.find(row=>paperKey(row)===activePaper)
+   if(p)openPaper(p.idx)
+   else activePaper=''
+  }
+ }finally{restoring=false}
+ syncLink('',true)
+}
