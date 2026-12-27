@@ -78,13 +78,15 @@ function orgDetail(p){
 }
 function brief(p,showBadge=true){
  const ai=p.tldr?.[lang==='ko'?0:1]
+ const color=groups[p.g]?.[2]||''
  const title=ai
   ?L('AI가 초록을 바탕으로 핵심 방법과 결과를 한 줄로 요약했습니다.','AI-generated one-line summary of the method and key results.')
   :L('이 버전의 초록에서 기여나 결과를 설명하는 문장을 자동으로 골랐습니다.','A sentence automatically selected from this version’s abstract to summarize its contribution or results.')
  const cls='brief'+(showBadge?'':' brief-cell')+(ai?' is-ai':'')
  const badge=showBadge?(ai?'<b>AI TL;DR</b>':'<b>TL;DR</b>'):''
  const body=ai?esc(ai):(p.briefHtml||esc(p.b.slice(...p.brief)))
- return '<div class="'+cls+'" title="'+title+'">'+badge+body+'</div>'
+ const style=color?' style="--brief-accent:'+color+'"':''
+ return '<div class="'+cls+'"'+style+' title="'+title+'">'+badge+body+'</div>'
 }
 function highlightAbstract(){
  const words=$('searchInput').value.trim().split(/\s+/).filter(Boolean).sort((a,b)=>b.length-a.length)

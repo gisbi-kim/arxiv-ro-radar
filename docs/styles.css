@@ -394,7 +394,7 @@ html, body {
   font-size: 12px; line-height: 1.5; color: var(--text-dim);
   background: var(--surface-2);
   border: 1px solid var(--row-border);
-  border-left: 2.5px solid var(--sky);
+  border-left: 2.5px solid var(--brief-accent, var(--sky));
   border-radius: 7px;
   padding: 6px 9px;
   margin: 0;
@@ -406,17 +406,20 @@ html, body {
 }
 .brief.is-ai {
   color: var(--text);
-  border-left-color: var(--sky);
+  border-left-color: var(--brief-accent, var(--sky));
   word-break: keep-all;
 }
 .brief b {
   display: inline-block;
-  color: var(--sky);
-  background: var(--selected-bg);
+  color: var(--brief-accent, var(--sky));
+  background: color-mix(in srgb, var(--brief-accent, var(--sky)) 13%, transparent);
   font-size: 10px; font-weight: 700;
   padding: 1px 6px; border-radius: 4px;
   margin-right: 7px; letter-spacing: 0.04em;
   vertical-align: 1px;
+}
+[data-theme="dark"] .brief b {
+  filter: brightness(1.45);
 }
 .paper-tags {
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
