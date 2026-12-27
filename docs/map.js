@@ -7,45 +7,110 @@ let mapCam={cx:5000,cy:5000,zoom:1}, mapAnimId=0
 let mapState={rows:null,activeIds:null,paperById:null,raf:0,resizeObs:null}
 const MAP_GRID=64
 
-async function loadMap(){
- if(mapData)return mapData
- if(!data?.mapFile)return null
- if(mapPromise)return mapPromise
- mapPromise=(async()=>{
-  let payload=null
+const inFlight=new Map()
+function payload(file){
+ if(inFlight.has(file))return inFlight.get(file)
+ const request=(async()=>{
   if(window.DecompressionStream){
    try{
-    const packed=await fetch(data.mapFile+'.gz')
+    const packed=await fetch(file+'.gz')
     if(packed.ok){
      const bytes=new Uint8Array(await packed.arrayBuffer())
-     if(bytes[0]===31&&bytes[1]===139){
+     if(bytes[0]===31 && bytes[1]===139){
       const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
-      payload=await new Response(stream).json()
-     }else{
-      payload=JSON.parse(new TextDecoder().decode(bytes))
+      return await new Response(stream).json()
      }
+     return JSON.parse(new TextDecoder().decode(bytes))
     }
-   }catch{/* Fallback to uncompressed JSON below. */}
+   }catch{/* Retry the uncompressed fallback below. */}
   }
-  if(!payload){
-   const r=await fetch(data.mapFile)
-   if(!r.ok)throw Error('Map unavailable')
-   payload=await r.json()
-  }
-  mapById=new Map()
-  const grid=Array.from({length:MAP_GRID*MAP_GRID},()=>[])
-  const n=payload.ids.length
-  for(let i=0;i<n;i++){
-   mapById.set(payload.ids[i],i)
-   const gx=Math.max(0,Math.min(MAP_GRID-1,Math.floor(payload.xy[i*2]/10000*MAP_GRID)))
-   const gy=Math.max(0,Math.min(MAP_GRID-1,Math.floor(payload.xy[i*2+1]/10000*MAP_GRID)))
-   grid[gy*MAP_GRID+gx].push(i)
-  }
-  mapGrid=grid
-  mapData=payload
-  return payload
- })().catch(err=>{mapPromise=null;console.error(err);return null})
+  const r=await fetch(file)
+  if(!r.ok)throw Error(file)
+  return await r.json()
+ })().finally(()=>inFlight.delete(file))
+ inFlight.set(file,request)
+ return request
+}
+
+// Only an unfiltered map uses the small point index. The full graph remains
+// available for archive views and downloads, with identical point ordering.
+let pointPromise=null
+function loadPoints(){
+ if(!pointPromise){
+  pointPromise=Promise.resolve(earlyPoints).then(points=>points||payload(data.pointFile)).then(points=>{
+   const n=data.mapCount
+   if(points.ids.length!==n||points.xy.length!==2*n||points.g.length!==n||points.dates.length!==n)throw Error('Incomplete points')
+   return {...points,nn:[],papers:new Map()}
+  }).catch(()=>{
+   pointPromise=null
+   loadArchive()
+   return null
+  })
+ }
+ return pointPromise
+}
+function loadMap(){
+ if(!data?.mapFile)return null
+ if(!mapPromise)mapPromise=payload(data.mapFile).catch(err=>{mapPromise=null;console.error(err);return null})
  return mapPromise
+}
+function indexMap(graph){
+ if(mapData===graph)return
+ mapById=new Map()
+ mapGrid=Array.from({length:MAP_GRID*MAP_GRID},()=>[])
+ const cell=value=>Math.max(0,Math.min(MAP_GRID-1,Math.floor(value/10000*MAP_GRID)))
+ for(let i=0;i<graph.ids.length;i++){
+  mapById.set(graph.ids[i],i)
+  mapGrid[cell(graph.xy[i*2+1])*MAP_GRID+cell(graph.xy[i*2])].push(i)
+ }
+ mapData=graph
+}
+
+// A short hover reads one block. Only a selection needs the six other cards.
+async function loadCard(graph,i){
+ if(graph.nn[i])return
+ const block=Math.floor(i/data.cardSize)
+ const cards=await payload(data.cardFiles[block])
+ const start=block*data.cardSize
+ if(cards.length!==Math.min(data.cardSize,graph.ids.length-start))throw Error('Incomplete cards')
+ for(let j=0;j<cards.length;j++){
+  const n=start+j,id=graph.ids[n]
+  const [v,k,t,tHtml,brief,nn]=cards[j]
+  graph.papers.set(id,{id,v,k,t,tHtml,d:graph.dates[n],g:graph.g[n],
+   ...(Array.isArray(brief)?{tldr:brief}:{summary:brief})})
+  graph.nn[n]=nn
+ }
+}
+
+async function loadSelection(graph,i,box){
+ const current=()=>mapData===graph&&box.isConnected&&mapSelectedId===graph.ids[i]
+ try{
+  await loadCard(graph,i)
+  if(!current())return
+  const neighbors=graph.nn[i].filter((_,k)=>k%2===0)
+  await Promise.all(neighbors.map(n=>loadCard(graph,n)))
+  if(current()){updateMapInspector();scheduleMapDraw()}
+ }catch{
+  if(current()){
+   box.textContent=L('전체 이력 확인 중…','Checking archive…')
+   loadArchive()
+  }
+ }
+}
+
+function openMapAbstract(){
+ const p=mapState.paperById.get(mapSelectedId)
+ if(archiveReady){
+  const match=p.idx==null?unique.find(row=>row.id===p.id):p
+  if(match)openPaper(match.idx)
+  return
+ }
+ activePaper=paperKey(p)
+ $('detail').innerHTML=btn('✕','this.closest(&quot;dialog&quot;).close()',false,'btn')+
+  '<h2>'+(p.tHtml||esc(p.t))+'</h2><p role="status">'+L('전체 이력 확인 중…','Checking archive…')+'</p>'
+ $('detail').showModal()
+ syncLink()
+ loadArchive()
 }
 
 function mapPaperLookup(){
@@ -247,8 +312,8 @@ function drawMapCanvas(){
 
  let minT=Infinity,maxT=-Infinity
  if(mapColorMode==='time'){
-  for(const p of pMap.values()){
-   const ts=Date.parse(p.d)
+  for(const item of mapData.dates||pMap.values()){
+   const ts=Date.parse(mapData.dates?item:item.d)
    if(ts<minT)minT=ts
    if(ts>maxT)maxT=ts
   }
@@ -260,17 +325,17 @@ function drawMapCanvas(){
   const sy=baseY+xy[i*2+1]*scale
   if(sx<-8||sx>w+8||sy<-8||sy>h+8)continue
   const pid=ids[i]
-  const p=pMap.get(pid)
-  if(!p)continue
+  const g=mapData.g?mapData.g[i]:pMap.get(pid)?.g
+  if(g==null)continue
   if(isFiltered&&!active.has(pid)){
    inactive.push(sx,sy)
    continue
   }
-  if(mapShowLabels&&centroids[p.g]&&centroids[p.g].xs.length<600){
-   centroids[p.g].xs.push(sx)
-   centroids[p.g].ys.push(sy)
+  if(mapShowLabels&&centroids[g]&&centroids[g].xs.length<600){
+   centroids[g].xs.push(sx)
+   centroids[g].ys.push(sy)
   }
-  const color=mapColorMode==='time'?mapRecencyColor(p.d,minT,spanT):groups[p.g][2]
+  const color=mapColorMode==='time'?mapRecencyColor(mapData.dates?.[i]||pMap.get(pid).d,minT,spanT):groups[g][2]
   let arr=buckets.get(color)
   if(!arr){arr=[];buckets.set(color,arr)}
   arr.push(sx,sy)
@@ -334,12 +399,12 @@ function drawMapCanvas(){
   for(const lb of labels){
    let x=Math.max(lb.tw/2+8,Math.min(w-lb.tw/2-8,lb.cx))
    let y=Math.max(lb.th/2+8,Math.min(h-lb.th/2-8,lb.cy))
-   for(let tries=0;tries<10;tries++){
-    const clash=placed.find(o=>Math.abs(o.x-x)<(o.tw+lb.tw)/2+4&&Math.abs(o.y-y)<(o.th+lb.th)/2+4)
-    if(!clash)break
-    y+=(tries%2===0?1:-1)*(lb.th+6)*(Math.floor(tries/2)+1)
+   const overlaps=o=>Math.abs(o.x-x)<(o.tw+lb.tw)/2+4&&Math.abs(o.y-y)<(o.th+lb.th)/2+4
+   for(let tries=0;tries<10&&placed.some(overlaps);tries++){
+    y=lb.cy+(tries%2===0?1:-1)*(lb.th+6)*(Math.floor(tries/2)+1)
     y=Math.max(lb.th/2+8,Math.min(h-lb.th/2-8,y))
    }
+   if(placed.some(overlaps))continue
    placed.push({...lb,x,y})
    ctx.fillStyle=dark?'rgba(15,23,42,0.84)':'rgba(255,255,255,0.88)'
    ctx.strokeStyle=lb.color
@@ -434,11 +499,16 @@ function updateMapInspector(){
  const isFiltered=shown<total
  const selIdx=mapSelectedId?mapById.get(mapSelectedId):null
  if(selIdx==null){
+  if(!shown&&mapState.rows?.length){
+   box.innerHTML='<div class="map-empty">'+L('현재 결과에 지도 좌표가 있는 논문이 없습니다.','None of these papers have map coordinates yet.')+
+    '<p>'+btn(L('피드에서 보기','View in feed'),'view=0;render()',false,'btn')+'</p></div>'
+   return
+  }
   if(isFiltered&&mapState.rows?.length){
    const qText=$('searchInput')?.value?.trim()||''
    const seen=new Set(),dedup=[]
    for(const rp of mapState.rows){
-    if(seen.has(rp.id))continue
+    if(rp.unmapped||seen.has(rp.id))continue
     seen.add(rp.id)
     dedup.push(rp)
    }
@@ -486,6 +556,11 @@ function updateMapInspector(){
   return
  }
  const pid=mapData.ids[selIdx]
+ if(mapData.papers&&(!mapData.nn[selIdx]||mapData.nn[selIdx].some((n,k)=>k%2===0&&!mapData.nn[n]))){
+  box.textContent=L('유사 논문 불러오는 중…','Loading similar papers…')
+  loadSelection(mapData,selIdx,box)
+  return
+ }
  const p=pMap.get(pid)
  if(!p){box.innerHTML='';return}
  const nn=mapData.nn[selIdx]||[]
@@ -508,7 +583,7 @@ function updateMapInspector(){
   '<h4>'+(p.tHtml||esc(p.t))+'</h4>'+
   (tldr?'<p class="map-sel-tldr">'+esc(tldr)+'</p>':'')+
   '<div class="map-sel-actions">'+
-  '<button class="btn" onclick="openPaper('+p.idx+')">'+L('상세 초록','Abstract')+'</button>'+
+  '<button class="btn" onclick="openMapAbstract()">'+L('상세 초록','Abstract')+'</button>'+
   '<a class="arxiv-link" target="_blank" rel="noopener" href="https://arxiv.org/abs/'+p.id+'v'+p.v+'">'+p.id+' ↗</a>'+
   '</div></div>'+
   '<div class="map-nbr-head">'+L('하이퍼스페이스 친밀도 상위 6편','Top 6 Hyperspace Neighbors')+'</div>'+
@@ -519,7 +594,7 @@ function bindMapEvents(){
  const canvas=$('mapCanvas')
  if(!canvas||canvas.dataset.bound)return
  canvas.dataset.bound='1'
- let dragging=false,moved=false,lx=0,ly=0
+ let dragging=false,moved=false,lx=0,ly=0,hoverTimer
  const tip=$('mapTooltip')
  canvas.addEventListener('pointerdown',e=>{
   dragging=true;moved=false;lx=e.clientX;ly=e.clientY
@@ -542,8 +617,11 @@ function bindMapEvents(){
   const hit=mapFindNearest(sx,sy,rect.width,rect.height)
   if(hit!==mapHoverIdx){mapHoverIdx=hit;scheduleMapDraw()}
   if(hit>=0&&tip){
-   const p=mapState.paperById.get(mapData.ids[hit])
-   if(p){
+   const graph=mapData
+   const show=()=>{
+    if(mapData!==graph||!tip.isConnected||dragging||mapHoverIdx!==hit)return
+    const p=mapState.paperById.get(graph.ids[hit])
+    if(!p)return
     const tldr=mapSummaryText(p)
     tip.innerHTML='<div class="map-tip-head"><i style="background:'+groups[p.g][2]+'"></i><span>'+esc(name(p.g))+' · '+p.d+'</span></div>'+
      '<div class="map-tip-title">'+(p.tHtml||esc(p.t))+'</div>'+
@@ -552,8 +630,17 @@ function bindMapEvents(){
     tip.style.top=Math.min(rect.height-120,Math.max(10,sy+14))+'px'
     tip.hidden=false
     canvas.style.cursor='pointer'
-    return
    }
+   if(graph.papers&&!graph.nn[hit]){
+    tip.hidden=true
+    canvas.style.cursor='pointer'
+    clearTimeout(hoverTimer)
+    hoverTimer=setTimeout(()=>{
+     if(mapHoverIdx!==hit||!tip.isConnected||dragging)return
+     loadCard(graph,hit).then(show).catch(()=>loadArchive())
+    },80)
+   }else show()
+   return
   }
   if(tip)tip.hidden=true
   canvas.style.cursor=dragging?'grabbing':'grab'
@@ -587,19 +674,22 @@ function bindMapEvents(){
 }
 
 async function renderMap(rows){
+ const direct=rows===null
  mapState.rows=rows
- mapState.activeIds=new Set(rows.map(p=>p.id))
- mapState.paperById=mapPaperLookup()
+ const missing=new Set()
+ mapState.activeIds=direct?null:new Set()
+ if(!direct)for(const p of rows)(p.unmapped?missing:mapState.activeIds).add(p.id)
  if(!data.mapFile){
   $('list').innerHTML='<div class="empty-cell">'+L('임베딩 지도 데이터가 아직 준비되지 않았습니다.','Embedding map data is not available yet.')+'</div>'
   return
  }
- const total=mapData?mapData.ids.length:data.latest.total
- const shown=mapState.activeIds.size
- const isFiltered=mapData?shown<total:false
+ const total=data.mapCount
+ const missingCount=direct?data.latest.total-total:missing.size
+ const shown=direct?total:mapState.activeIds.size
+ const isFiltered=shown<total
  const qText=$('searchInput')?.value?.trim()||''
- const filterKey=qText+'|'+shown+'|'+(rows[0]?.id||'')+'|'+(rows[rows.length-1]?.id||'')
- if(mapSelectedId&&((mapById&&!mapById.has(mapSelectedId))||(isFiltered&&!mapState.activeIds.has(mapSelectedId))))mapSelectedId=''
+ const filterKey=isFiltered?qText+'|'+shown+'|'+(rows[0]?.id||'')+'|'+(rows[rows.length-1]?.id||''):'all'
+ if(mapSelectedId&&isFiltered&&!mapState.activeIds.has(mapSelectedId))mapSelectedId=''
  $('list').innerHTML='<div class="map-shell">'+
   '<div class="map-toolbar">'+
   '<div class="seg-toggle">'+
@@ -616,6 +706,7 @@ async function renderMap(rows){
    (shown>0&&shown<total?btn(L('⌖ 결과 맞춤','⌖ Fit'),'mapFitActive()',false,'chip'):'')+
    btn(L('⟲ 전체 보기','⟲ Reset'),'mapResetCam()',false,'chip')+
   '</div>'+
+  (missingCount?btn(L('좌표 없는 논문 '+number(missingCount)+'편 · 피드 보기',number(missingCount)+' without coordinates · View feed'),'view=0;render()',false,'chip'):'')+
   '<div class="map-dl-group">'+
    '<a class="chip map-dl-btn" href="./'+data.mapFile+'" download="arxiv-ro-map-qwen3-4b.json" title="'+L('UMAP 2D 좌표 및 Top-6 유사 논문 그래프 JSON 다운로드 (27,581편, 2.0 MB)','Download UMAP 2D coordinates and Top-6 neighbor graph JSON (27,581 papers, 2.0 MB)')+'">'+L('⬇ 지도 JSON (2.0 MB)','⬇ Map JSON (2.0 MB)')+'</a>'+
    '<a class="chip map-dl-btn" href="https://github.com/gisbi-kim/arxiv-ro-radar/releases/download/embeddings-qwen3-4b/ro_qwen3_embedding_4b.npz" target="_blank" rel="noopener" title="'+L('전체 Qwen3-Embedding-4B 벡터 + arXiv ID 다운로드 (27,581×2560, float16, 136.4 MB)','Download full Qwen3-Embedding-4B vectors + arXiv IDs (27,581×2560, float16, 136.4 MB)')+'">'+L('⬇ 27,581×2560 · 136 MB (.npz)','⬇ 27,581×2560 · 136 MB (.npz)')+'</a>'+
@@ -628,15 +719,17 @@ async function renderMap(rows){
    '</div>'+
    '<aside class="map-inspector" id="mapInspector"></aside>'+
   '</div></div>'
- if(!mapData){
-  updateMapInspector()
-  const loaded=await loadMap()
-  if(view!==3)return
-  if(!loaded){
-   $('mapInspector').innerHTML='<div class="map-empty">'+L('임베딩 지도를 불러오지 못했습니다.','Could not load embedding map.')+'</div>'
-   return
-  }
+ const canvas=$('mapCanvas')
+ $('mapInspector').textContent=L('임베딩 지도를 불러오는 중…','Loading embedding map…')
+ const graph=await (direct?loadPoints():loadMap())
+ if(!canvas.isConnected)return
+ if(!graph){
+  $('mapInspector').textContent=L('임베딩 지도를 불러오지 못했습니다.','Could not load embedding map.')
+  return
  }
+ indexMap(graph)
+ mapState.paperById=direct?graph.papers:mapPaperLookup()
+ mapHoverIdx=-1
  if(mapPendingFlyId&&mapById.has(mapPendingFlyId)){
   const targetId=mapPendingFlyId
   mapPendingFlyId=''
@@ -644,11 +737,11 @@ async function renderMap(rows){
   mapLastFilterKey=filterKey
   const idx=mapById.get(targetId)
   bindMapEvents()
-  updateMapInspector()
   drawMapCanvas()
+  updateMapInspector()
   mapAnimateCam(mapData.xy[idx*2],mapData.xy[idx*2+1],4.5,460)
  }else{
-  if(mapSelectedId&&(!mapById.has(mapSelectedId)||(mapState.activeIds.size<mapData.ids.length&&!mapState.activeIds.has(mapSelectedId))))mapSelectedId=''
+  if(mapSelectedId&&(!mapById.has(mapSelectedId)||(isFiltered&&!mapState.activeIds.has(mapSelectedId))))mapSelectedId=''
   const filterChanged=filterKey!==mapLastFilterKey
   if(filterChanged){
    const hadPrev=mapLastFilterKey!==''
@@ -658,24 +751,27 @@ async function renderMap(rows){
    else if(hadPrev&&shown===mapData.ids.length)mapResetCam()
   }
   bindMapEvents()
-  updateMapInspector()
   drawMapCanvas()
+  updateMapInspector()
  }
  if(mapState.resizeObs)mapState.resizeObs.disconnect()
  if(window.ResizeObserver&&$('mapCanvas')){
-  mapState.resizeObs=new ResizeObserver(()=>scheduleMapDraw())
+  mapState.resizeObs=new ResizeObserver(([entry])=>{
+   const {width,height}=entry.contentRect,dpr=Math.min(2,window.devicePixelRatio||1)
+   if(canvas.width!==Math.round(width*dpr)||canvas.height!==Math.round(height*dpr))scheduleMapDraw()
+  })
   mapState.resizeObs.observe($('mapCanvas'))
  }
 }
 
 async function renderSimilarInDetail(p){
  const box=$('similarBox')
- if(!box||!data.mapFile)return
+ if(!box||!data.mapFile||p.unmapped)return
  box.innerHTML='<div class="detail-similar"><h3>'+L('하이퍼스페이스 유사 논문 (Qwen3-Embedding)','Similar papers in hyperspace (Qwen3-Embedding)')+'</h3><div class="meta">'+L('유사 논문 불러오는 중…','Loading similar papers…')+'</div></div>'
  const loaded=await loadMap()
  if(!box.isConnected||!loaded)return
- const idx=mapById.get(p.id)
- if(idx==null){box.innerHTML='';return}
+ const idx=loaded.ids.indexOf(p.id)
+ if(idx<0){box.innerHTML='';return}
  const pMap=mapPaperLookup()
  const nn=loaded.nn[idx]||[]
  let html=''

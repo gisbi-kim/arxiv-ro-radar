@@ -271,7 +271,12 @@ function drawView(n){
  $('sort').innerHTML='<option>'+L('최신순','Newest')+'</option><option>'+L('오래된 순','Oldest')+'</option>'
  $('sort').selectedIndex=+sort
  const words=parseQuery($('searchInput').value)
- const filtered=!!(n||rankFilters.length||month||view!==0||kind||days||date||words[0]||group>=0||tag||sort)
+ // The direct map is complete without the archive. Filtered totals always
+ // wait for the full index so a preview can never become a search result.
+ const constrained=!!(n||rankFilters.length||month||kind||days||date||words[0]||group>=0||tag||sort)
+ const directMap=!archiveReady&&data.pointFile&&view===3&&!full&&!constrained&&(!activePaper||$('detail').open)
+ if(!archiveReady&&(!directMap||activePaper))loadArchive()
+ const filtered=constrained||(view!==0&&!directMap)
  const preview=!archiveReady&&!filtered
  const pool=all.filter(p=>(!rankFilters.length||rankFilters.every(e=>hasEntity(p,e)))&&(!month||p.d.startsWith(month))&&(view!==1||saved.has(p.id))&&(!kind||p.k===kind)&&(!days||p.d>=cutoff)&&(!date||date===p.d)&&(!words[0]||words.every(w=>{const hay=(p.search??=foldText([p.id,p.t,p.t.replace(/[-_]+/g,''),p.b,(p.tHtml||'').replace(/<[^>]*>/g,''),...data.fields[p.g][p.sub],...p.tags,...(p.tldr||[]),...(p.org?.top.map(pair=>pair[0])||[]),...(p.org?.people?.flatMap(list=>list.flatMap(([a])=>[a,a.replace(/[-.'’]+/g,''),a.replace(/[\s\-.'’]+/g,'')]))||[])].join(' ')));return wordMatches(hay,w)})))
  const rows=pool.filter(p=>(group<0||p.g===group)&&(sub<0||p.sub===sub)&&(!tag||p.tags.includes(tag)))
@@ -290,13 +295,18 @@ function drawView(n){
   const expanded=treeMode==='all'||(treeMode==='auto'&&group===i)
   const parent=btn('<span class="tree-arrow" aria-hidden="true">'+(expanded?'▾':'▸')+'</span>'+label+count,'chooseGroup('+i+')',group===i,'tax-l1-btn')
   if(!expanded)return parent
-  const counts=data.fields[i].map(()=>0)
-  for(const p of pool)if(p.g===i)counts[p.sub]++
+  const counts=preview?stats.children[i]:data.fields[i].map(()=>0)
+  if(!preview)for(const p of pool)if(p.g===i)counts[p.sub]++
   return parent+'<div class="tax-l2-list">'+counts.map((n,j)=>btn('<span>'+childName(i,j)+'</span><span class="count-pill">'+number(n)+'</span>','chooseSub('+i+','+j+')',group===i&&sub===j,'tax-l2-btn')).join('')+'</div>'
  }).join('')
  $('rail').innerHTML='<div class="rail-header">'+L('필터','Filters')+btn(L('초기화','Reset'),'reset(view)',false,'link-btn')+'</div>'+areaHeader+'<div class="taxonomy-tree">'+areaButtons+'</div>'+section('<button class="type-trigger" aria-haspopup="dialog" aria-controls="typeHelp" onclick="showTypes()">'+L('공지 유형','Announcement')+' <span aria-hidden="true">?</span></button>',announcementTypes.map(([k])=>btn(k,"kind=kind==='"+k+"'?'':'"+k+"';render()",kind===k)).join(''))+section(L('수집 기간','Period'),[0,7,14,30,90].map(d=>btn(d?d+'d':L('전체','All'),'month=date=\'\';days='+d+';render()',days===d&&!date&&!month)).join(''))+section(L('세부 주제','Topics'),groups.flatMap(g=>Object.keys(g[3])).filter(k=>preview||pool.some(p=>(group<0||p.g===group)&&(sub<0||p.sub===sub)&&p.tags.includes(k))).map(k=>btn(k,"tag=tag==='"+k+"'?'':'"+k+"';render()",tag===k)).join(''))
  const total=preview?stats.total:rows.length
  $('count').textContent=!archiveReady&&filtered?L('전체 이력 확인 중…','Checking archive…'):number(total)+(full?L('건',' notices'):L('편',' papers'))
+ if(directMap){
+  $('filters').innerHTML=$('pages').innerHTML=''
+  renderMap(null)
+  return
+ }
  if(!archiveReady&&filtered){
   page=n
   $('pages').innerHTML=''
@@ -338,7 +348,7 @@ function drawView(n){
   $('list').innerHTML='<div class="stats-shell">'+annualChart(rows,full)+'<div class="stats-charts-grid">'+distCard+dailyCard+'</div></div>'
   return
  }
- $('list').innerHTML='<table class="feed-table"><thead><tr>'+[L('수집일','Date'),L('연구 분야','Area'),L('논문 제목 · 키워드 · 소속','Paper · Topics · Affiliations'),'TL;DR','arXiv','☆'].map((x,i)=>'<th style="width:'+['98px','134px','auto','29%','118px','42px'][i]+'">'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.slice(page*pageSize,(page+1)*pageSize).map(p=>'<tr onclick="openPaper('+p.idx+')"><td class="col-date"><div class="date-day">'+p.d+'</div><span class="date-kind">'+p.k+' · v'+p.v+'</span></td><td><span class="l1-badge" style="color:'+groups[p.g][2]+';background:'+groups[p.g][2]+'15">'+name(p.g)+'</span><div class="subfield">'+childName(p.g,p.sub)+'</div></td><td><div class="paper-cell"><button class="paper">'+(p.tHtml||esc(p.t))+'</button>'+(p.tags.length?'<div class="paper-tags">'+p.tags.slice(0,5).map(t=>'<button class="paper-tag'+(tag===t?' active':'')+'" data-tag="'+esc(t)+'" onclick="event.stopPropagation();pickTag(this.dataset.tag)">'+esc(t)+'</button>').join('')+'</div>':'')+orgLine(p)+'</div></td><td class="col-tldr">'+brief(p,false)+'</td><td><div class="link-cell"><a class="arxiv-link" onclick="event.stopPropagation()" target="_blank" rel="noopener" href="https://arxiv.org/abs/'+p.id+'v'+p.v+'">'+p.id+' ↗</a>'+(data.mapFile?'<button class="map-jump-btn" title="'+L('하이퍼스페이스 지도에서 위치 보기','View paper in hyperspace map')+'" onclick="event.stopPropagation();flyToPaper(\''+p.id+'\')">'+L('✦ 지도 보기','✦ On Map')+'</button>':'')+'</div></td><td>'+btn(saved.has(p.id)?'★':'☆',"event.stopPropagation();star('"+p.id+"')",false,'star')+'</td></tr>').join('')+'</tbody></table>'
+ $('list').innerHTML='<table class="feed-table"><thead><tr>'+[L('수집일','Date'),L('연구 분야','Area'),L('논문 제목 · 키워드 · 소속','Paper · Topics · Affiliations'),'TL;DR','arXiv','☆'].map((x,i)=>'<th style="width:'+['98px','134px','auto','29%','118px','42px'][i]+'">'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.slice(page*pageSize,(page+1)*pageSize).map(p=>'<tr onclick="openPaper('+p.idx+')"><td class="col-date"><div class="date-day">'+p.d+'</div><span class="date-kind">'+p.k+' · v'+p.v+'</span></td><td><span class="l1-badge" style="color:'+groups[p.g][2]+';background:'+groups[p.g][2]+'15">'+name(p.g)+'</span><div class="subfield">'+childName(p.g,p.sub)+'</div></td><td><div class="paper-cell"><button class="paper">'+(p.tHtml||esc(p.t))+'</button>'+(p.tags.length?'<div class="paper-tags">'+p.tags.slice(0,5).map(t=>'<button class="paper-tag'+(tag===t?' active':'')+'" data-tag="'+esc(t)+'" onclick="event.stopPropagation();pickTag(this.dataset.tag)">'+esc(t)+'</button>').join('')+'</div>':'')+orgLine(p)+'</div></td><td class="col-tldr">'+brief(p,false)+'</td><td><div class="link-cell"><a class="arxiv-link" onclick="event.stopPropagation()" target="_blank" rel="noopener" href="https://arxiv.org/abs/'+p.id+'v'+p.v+'">'+p.id+' ↗</a>'+(data.mapFile&&!p.unmapped?'<button class="map-jump-btn" title="'+L('하이퍼스페이스 지도에서 위치 보기','View paper in hyperspace map')+'" onclick="event.stopPropagation();flyToPaper(\''+p.id+'\')">'+L('✦ 지도 보기','✦ On Map')+'</button>':'')+'</div></td><td>'+btn(saved.has(p.id)?'★':'☆',"event.stopPropagation();star('"+p.id+"')",false,'star')+'</td></tr>').join('')+'</tbody></table>'
  if(total>pageSize)$('pages').innerHTML=(page?btn('←','render(page-1);scrollTo(0,0)'):'')+(page+1)+' / '+Math.ceil(total/pageSize)+(total>(page+1)*pageSize?btn('→','render(page+1);scrollTo(0,0)'):'')
 }
 function theme(t){
@@ -382,28 +392,13 @@ function start(snapshot){
   if(['1','2','3','4'].includes(e.key)){view=+e.key-1;render()}
  }
  restoreLink()
- loadArchive()
 }
+let archiveLoading=false
 async function loadArchive(){
+ if(archiveReady||archiveLoading)return
+ archiveLoading=true
  try{
-  const chunks=await Promise.all(data.files.map(async file=>{
-   if(window.DecompressionStream){
-    try{
-     const packed=await fetch(file+'.gz')
-     if(packed.ok){
-      const bytes=new Uint8Array(await packed.arrayBuffer())
-      if(bytes[0]===31 && bytes[1]===139){
-       const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
-       return await new Response(stream).json()
-      }
-      return JSON.parse(new TextDecoder().decode(bytes))
-     }
-    }catch{/* Fall back to plain JSON for older browsers and caches. */}
-   }
-   const r=await fetch(file)
-   if(!r.ok)throw Error(file)
-   return r.json()
-  }))
+  const chunks=await Promise.all(data.files.map(payload))
   const rows=chunks.flat()
   if(rows.length!==data.notices.total)throw Error('Incomplete archive')
   rows.forEach((p,i)=>{p.idx=i})
@@ -417,6 +412,6 @@ async function loadArchive(){
   $('retry').hidden=false
   $('retry').textContent=L('전체 이력 불러오기 실패 · 다시 시도','Archive unavailable · Retry')
   $('retry').onclick=()=>{ $('retry').hidden=true;loadArchive() }
- }
+ }finally{archiveLoading=false}
 }
 start(JSON.parse($('snapshot').textContent))

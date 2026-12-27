@@ -1,3 +1,4 @@
+const makeMapIndex=require('./map-index.cjs')
 const fs=require('node:fs')
 const {createHash}=require('node:crypto')
 const {groups,classify}=require('./docs/topics.js')
@@ -50,7 +51,8 @@ const stats=rows=>({
  total:rows.length,
  week:rows.filter(p=>p.d>=weekStart).length,
  last:rows.filter(p=>p.d===rows[0].d).length,
- counts:groups.map((_,i)=>rows.filter(p=>p.g===i).length)
+ counts:groups.map((_,i)=>rows.filter(p=>p.g===i).length),
+ children:fields.map((children,i)=>children.map((_,j)=>rows.filter(p=>p.g===i&&p.sub===j).length))
 })
 // Keep each completed quarter cacheable across daily refreshes.
 const buckets=new Map()
@@ -70,27 +72,38 @@ for(const code of codes){
  fs.copyFileSync(flagDir+'/flags/4x3/'+file,'dist/flags/'+file)
 }
 fs.copyFileSync(flagDir+'/LICENSE','dist/flags/LICENSE.txt')
-const files=[]
-for(const [period,rows] of buckets){
- const json=JSON.stringify(rows)
- const file=period+'-'+createHash('sha256').update(json).digest('hex').slice(0,16)+'.json'
- files.push(file)
+function emit(prefix,items){
+ const json=JSON.stringify(items)
+ const file=prefix+'-'+createHash('sha256').update(json).digest('hex').slice(0,16)+'.json'
  fs.writeFileSync('dist/'+file,json)
  fs.writeFileSync('dist/'+file+'.gz',gzipSync(json))
+ return file
 }
-const ids=new Set([...unique.slice(0,50),...papers.slice(0,50)].map(p=>p.id))
-const first=[]
-papers.forEach((p,idx)=>{if(ids.has(p.id))first.push({...p,idx})})
-let mapFile=''
+let mapFile='',mapIndex
 if(fs.existsSync('map.json')){
  const mapBytes=fs.readFileSync('map.json')
+ const graph=JSON.parse(mapBytes)
+ const mapped=new Set(graph.ids)
+ for(const p of papers)if(!mapped.has(p.id))p.unmapped=true
+ mapIndex=makeMapIndex(graph,id=>{
+  const p=byID.get(id)
+  if(!p)return null
+  const {v,k,g,d,t,tHtml,tldr}=p
+  return {v,k,g,d,t,tHtml,tldr,summary:tldr?null:p.b.slice(...p.brief)}
+ },emit)
  mapFile='map-'+createHash('sha256').update(mapBytes).digest('hex').slice(0,16)+'.json'
  fs.writeFileSync('dist/'+mapFile,mapBytes)
  fs.writeFileSync('dist/'+mapFile+'.gz',gzipSync(mapBytes))
 }
-const snapshot={fields:fields.map(items=>items.map(([ko,en])=>[ko,en])),checked,files,...(mapFile?{mapFile}:{}),first,months:[...new Set(papers.map(p=>p.d.slice(0,7)))],latest:stats(unique),notices:stats(papers)}
+const files=[]
+for(const [period,rows] of buckets)files.push(emit(period,rows))
+const ids=new Set([...unique.slice(0,50),...papers.slice(0,50)].map(p=>p.id))
+const first=[]
+papers.forEach((p,idx)=>{if(ids.has(p.id))first.push({...p,idx})})
+const snapshot={fields:fields.map(items=>items.map(([ko,en])=>[ko,en])),checked,files,...(mapFile?{mapFile,...mapIndex}:{}),first,months:[...new Set(papers.map(p=>p.d.slice(0,7)))],latest:stats(unique),notices:stats(papers)}
 const safe=JSON.stringify(snapshot).replaceAll('<','\\u003c')
 const html=read('index.html')
+ .replace('<!--MAP-PRELOAD-->',()=>snapshot.pointFile?'<script>'+read('preload.js').replace('POINT_FILE',snapshot.pointFile)+'</script>':'')
  .replace('<link rel="stylesheet" href="styles.css?v=3">',()=>'<style>'+read('styles.css')+'</style>')
  .replace('<!--BOOT-->',()=>'<script id="snapshot" type="application/json">'+safe+'</script><script>'+read('topics.js')+'\n'+read('regions.js')+'\n'+read('rankings.js')+'\n'+read('links.js')+'\n'+read('map.js')+'\n'+read('app.js')+'</script>')
 if(!html.includes('id="snapshot"')||html.includes('rel="stylesheet"'))throw Error('Check page template')

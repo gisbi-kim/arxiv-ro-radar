@@ -2,6 +2,14 @@
 
 [Open the radar](https://gisbi-kim.github.io/arxiv-ro-radar/?lang=ko) to search robotics paper announcements, filter by field or topic, read abstracts, and explore counts. Copy the address bar to share a search, filters, ranking, chart or specific paper version. Browser Back and Forward restore these views and their scroll positions during navigation. Closing a paper returns to the list even after viewing several versions. Help panels also support Back and Forward. Search terms are visible in the URL. Saved paper IDs stay in browser storage, so a Saved link uses the recipient’s own collection. The bilingual interface adapts the stylesheet and interaction patterns of [Robotics-Worldwide Radar](https://github.com/gisbi-kim/robotics-worldwide-radar).
 
+## Loading the map
+
+[Open the map](https://gisbi-kim.github.io/arxiv-ro-radar/?lang=ko&view=map&size=1000). The page size applies to the feed. The unfiltered map shows every paper with coordinates, including papers outside the first page.
+
+[The map build](map-index.cjs) preserves the point order and coordinates in [map.json](map.json). The [early request](docs/preload.js) loads positions, IDs, areas and dates alongside the HTML. A hover loads one block of up to 128 cards. Selecting a paper loads any missing blocks for its neighbors. Filters, full abstracts and other tabs load the archive on demand. If the small files fail, the site can use the full archive and graph. The original graph download is unchanged.
+
+To check a cold load, disable the browser cache and open the link above. The initial network requests should contain the HTML and a single `points-*` file. Check zoom, hover, the six neighbors and the abstract. [The map check](check-map.cjs) compares every generated point and card with the graph and archive, including the gzip copies.
+
 ## Data and scope
 
 The [December 26, 2026 snapshot](snapshot.json) supersedes the [partial one-month seed](https://github.com/gisbi-kim/arxiv-ro-radar/tree/ea6af95). It covers all 39,147 paper notices found from channel creation through December 25, including 54 from the original integration. The first papers arrived December 30, 2024. There are 27,581 IDs and 38,806 distinct ID/version pairs. The archive excludes channel administration, chat and test posts. Public titles, abstracts, IDs, versions, announcement types and KST calendar dates are retained. Contact details are redacted.
@@ -55,6 +63,7 @@ python sync.py
 npm ci --ignore-scripts
 node --check docs/app.js
 node build.cjs
+node check-map.cjs
 python -m http.server 8873 --directory dist
 ```
 

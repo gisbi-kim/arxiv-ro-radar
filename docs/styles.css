@@ -26,8 +26,8 @@
   --emerald: #34d399;
   --amber: #fbbf24;
   --rose: #fb7185;
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', 'Segoe UI Symbol', 'Segoe UI Emoji', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, 'Malgun Gothic', 'Segoe UI Symbol', monospace;
 }
 
 [data-theme="light"] {
@@ -119,6 +119,10 @@ html, body {
   padding: 6px 12px; border-radius: 7px; cursor: pointer;
   font-family: inherit; font-size: 12.5px; font-weight: 500;
   display: flex; align-items: center; gap: 6px; transition: all 0.15s;
+}
+@media (max-width: 600px) {
+  .nav-tabs .nav-tab { padding-inline: 5px; white-space: nowrap; }
+  .nav-tabs .nav-tab kbd { display: none; }
 }
 .nav-tab:hover { color: var(--text); background: rgba(255,255,255,0.04); }
 .nav-tab.active { background: var(--surface-2); color: var(--title-color); box-shadow: inset 0 0 0 1px var(--border-strong); }
