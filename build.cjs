@@ -6,6 +6,7 @@ if(fields.length!==groups.length)throw Error('Missing subfield definitions')
 const read=name=>fs.readFileSync('docs/'+name,'utf8')
 const {checked,papers}=JSON.parse(read('papers.json'))
 const institutions=JSON.parse(fs.readFileSync('affiliations.json','utf8'))
+const summaries=fs.existsSync('summaries.json')?JSON.parse(fs.readFileSync('summaries.json','utf8')):{}
 const reportingCodes=require('./docs/regions.js')
 // Normalize before producing both the instant preview and the full archive.
 for(const org of Object.values(institutions))org.countries=org.countries.map(reportingCodes)
@@ -40,6 +41,7 @@ for(const p of papers){
  p.sub=subfield(p)
  if(!fields[p.g]?.[p.sub])throw Error("Invalid subfield for "+p.id)
  if(institutions[p.id])p.org=institutions[p.id]
+ if(Array.isArray(summaries[p.id])&&summaries[p.id].length===2)p.tldr=summaries[p.id]
  if(!byID.has(p.id)||byID.get(p.id).v<p.v)byID.set(p.id,p)
 }
 const unique=papers.filter(p=>p.current=byID.get(p.id)===p)

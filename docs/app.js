@@ -74,8 +74,14 @@ function orgDetail(p){
   '<div class="org-note">'+L('깃발은 기관의 국가·지역을 나타냅니다. 논문 ID 기준으로 모든 버전에 같은 집계를 표시합니다. 공동 소속은 각 기관에 한 번씩 집계하며 동률은 기관명순입니다.','Flags indicate institutional countries or regions. All versions share paper-level counts. Each author counts once per affiliated institution. Ties are sorted by institution name.')+'</div>'
 }
 function brief(p,showBadge=true){
- const title=L('이 버전의 초록에서 기여나 결과를 설명하는 문장을 자동으로 골랐습니다.','A sentence automatically selected from this version’s abstract to summarize its contribution or results.')
- return '<div class="brief'+(showBadge?'':' brief-cell')+'" title="'+title+'">'+(showBadge?'<b>TL;DR</b>':'')+(p.briefHtml||esc(p.b.slice(...p.brief)))+'</div>'
+ const ai=p.tldr?.[lang==='ko'?0:1]
+ const title=ai
+  ?L('AI가 초록을 바탕으로 핵심 방법과 결과를 한 줄로 요약했습니다.','AI-generated one-line summary of the method and key results.')
+  :L('이 버전의 초록에서 기여나 결과를 설명하는 문장을 자동으로 골랐습니다.','A sentence automatically selected from this version’s abstract to summarize its contribution or results.')
+ const cls='brief'+(showBadge?'':' brief-cell')+(ai?' is-ai':'')
+ const badge=showBadge?(ai?'<b>AI TL;DR</b>':'<b>TL;DR</b>'):''
+ const body=ai?esc(ai):(p.briefHtml||esc(p.b.slice(...p.brief)))
+ return '<div class="'+cls+'" title="'+title+'">'+badge+body+'</div>'
 }
 function highlightAbstract(){
  const words=$('searchInput').value.trim().split(/\s+/).filter(Boolean).sort((a,b)=>b.length-a.length)
@@ -263,7 +269,7 @@ function drawView(n){
  const words=$('searchInput').value.toLowerCase().trim().split(/\s+/)
  const filtered=!!(n||rankFilters.length||month||view!==0||kind||days||date||words[0]||group>=0||tag||sort)
  const preview=!archiveReady&&!filtered
- const pool=all.filter(p=>(!rankFilters.length||rankFilters.every(e=>hasEntity(p,e)))&&(!month||p.d.startsWith(month))&&(view!==1||saved.has(p.id))&&(!kind||p.k===kind)&&(!days||p.d>=cutoff)&&(!date||date===p.d)&&(!words[0]||words.every(w=>(p.search??=[p.id,p.t,p.b,(p.tHtml||'').replace(/<[^>]*>/g,''),...data.fields[p.g][p.sub],...p.tags,...(p.org?.top.map(pair=>pair[0])||[])].join(' ').toLowerCase()).includes(w))))
+ const pool=all.filter(p=>(!rankFilters.length||rankFilters.every(e=>hasEntity(p,e)))&&(!month||p.d.startsWith(month))&&(view!==1||saved.has(p.id))&&(!kind||p.k===kind)&&(!days||p.d>=cutoff)&&(!date||date===p.d)&&(!words[0]||words.every(w=>(p.search??=[p.id,p.t,p.b,(p.tHtml||'').replace(/<[^>]*>/g,''),...data.fields[p.g][p.sub],...p.tags,...(p.tldr||[]),...(p.org?.top.map(pair=>pair[0])||[])].join(' ').toLowerCase()).includes(w))))
  const rows=pool.filter(p=>(group<0||p.g===group)&&(sub<0||p.sub===sub)&&(!tag||p.tags.includes(tag)))
  // The inline snapshot also contains older versions for the detail dialog.
  if(preview&&rows.length>50)rows.length=50
