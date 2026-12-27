@@ -53,11 +53,12 @@ function orgName(p,org,index){
  }).join('')
  return '<button class="org-authors" title="'+L('소속 저자별 순위','Rank authors at this institution')+'" onclick="event.stopPropagation();paperAuthors('+p.idx+','+index+')">'+flags+esc(org)+'</button>'
 }
+function pickTag(t){tag=tag===t?'':t;render()}
 function orgLine(p){
- if(!p.org)return '<span class="org-missing">'+L('소속 미확인','Affiliations unavailable')+'</span>'
+ if(!p.org)return '<div class="org-list"><span class="org-missing">'+L('소속 미확인','Affiliations unavailable')+'</span></div>'
  const {top,covered,total}=p.org
- return '<div class="org-list">'+top.map(([org,n],i)=>'<span>'+orgName(p,org,i)+' <b>'+n+L('명','')+'</b></span>').join('')+
-  (covered<total?'<small>'+L('일부 확인','Partial')+'</small>':'')+'</div>'
+ return '<div class="org-list">'+top.map(([org,n],i)=>'<span class="org-chip">'+orgName(p,org,i)+'<b class="org-count">'+n+L('명','')+'</b></span>').join('')+
+  (covered<total?'<span class="org-partial">'+L('일부 확인','Partial')+'</span>':'')+'</div>'
 }
 function orgDetail(p){
  const heading='<h3>'+L('저자 소속 · 상위 5곳','Author affiliations · Top 5')+'</h3>'
@@ -326,7 +327,7 @@ function drawView(n){
   $('list').innerHTML='<div class="stats-shell">'+annualChart(rows,full)+'<div class="stats-charts-grid">'+distCard+dailyCard+'</div></div>'
   return
  }
- $('list').innerHTML='<table class="feed-table"><thead><tr>'+[L('수집일','Date'),L('연구 분야','Area'),L('논문 제목 · 주제 · 소속기관','Paper · Topics · Affiliations'),'arXiv','☆'].map((x,i)=>'<th style="width:'+['105px','130px','auto','118px','48px'][i]+'">'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.slice(page*pageSize,(page+1)*pageSize).map(p=>'<tr onclick="openPaper('+p.idx+')"><td class="col-date">'+p.d+'<div class="meta">'+p.k+' · v'+p.v+'</div></td><td><span class="l1-badge" style="color:'+groups[p.g][2]+';background:'+groups[p.g][2]+'15">'+name(p.g)+'</span><div class="subfield">'+childName(p.g,p.sub)+'</div></td><td><button class="paper">'+(p.tHtml||esc(p.t))+'</button>'+brief(p)+'<div class="meta">'+p.tags.slice(0,5).join('　·　')+'</div>'+orgLine(p)+'</td><td><a onclick="event.stopPropagation()" target="_blank" rel="noopener" href="https://arxiv.org/abs/'+p.id+'v'+p.v+'">'+p.id+' ↗</a></td><td>'+btn(saved.has(p.id)?'★':'☆',"event.stopPropagation();star('"+p.id+"')",false,'star')+'</td></tr>').join('')+'</tbody></table>'
+ $('list').innerHTML='<table class="feed-table"><thead><tr>'+[L('수집일','Date'),L('연구 분야','Area'),L('논문 제목 · TL;DR · 키워드 · 소속','Paper · TL;DR · Topics · Affiliations'),'arXiv','☆'].map((x,i)=>'<th style="width:'+['112px','144px','auto','120px','48px'][i]+'">'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.slice(page*pageSize,(page+1)*pageSize).map(p=>'<tr onclick="openPaper('+p.idx+')"><td class="col-date"><div class="date-day">'+p.d+'</div><span class="date-kind">'+p.k+' · v'+p.v+'</span></td><td><span class="l1-badge" style="color:'+groups[p.g][2]+';background:'+groups[p.g][2]+'15">'+name(p.g)+'</span><div class="subfield">'+childName(p.g,p.sub)+'</div></td><td><div class="paper-cell"><button class="paper">'+(p.tHtml||esc(p.t))+'</button>'+brief(p)+(p.tags.length?'<div class="paper-tags">'+p.tags.slice(0,5).map(t=>'<button class="paper-tag'+(tag===t?' active':'')+'" data-tag="'+esc(t)+'" onclick="event.stopPropagation();pickTag(this.dataset.tag)">'+esc(t)+'</button>').join('')+'</div>':'')+orgLine(p)+'</div></td><td><a class="arxiv-link" onclick="event.stopPropagation()" target="_blank" rel="noopener" href="https://arxiv.org/abs/'+p.id+'v'+p.v+'">'+p.id+' ↗</a></td><td>'+btn(saved.has(p.id)?'★':'☆',"event.stopPropagation();star('"+p.id+"')",false,'star')+'</td></tr>').join('')+'</tbody></table>'
  if(total>pageSize)$('pages').innerHTML=(page?btn('←','render(page-1);scrollTo(0,0)'):'')+(page+1)+' / '+Math.ceil(total/pageSize)+(total>(page+1)*pageSize?btn('→','render(page+1);scrollTo(0,0)'):'')
 }
 function theme(t){
