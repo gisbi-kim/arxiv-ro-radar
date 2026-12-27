@@ -2,6 +2,7 @@
 let mapData=null, mapPromise=null, mapById=null, mapGrid=null
 let mapColorMode='area', mapShowEdges=true, mapShowLabels=true
 let mapSelectedId='', mapHoverIdx=-1
+let mapLastFilterKey='', mapListLimit=60
 let mapCam={cx:5000,cy:5000,zoom:1}, mapAnimId=0
 let mapState={rows:null,activeIds:null,paperById:null,raf:0,resizeObs:null}
 const MAP_GRID=64
@@ -90,8 +91,10 @@ function mapFindNearest(sx,sy,w,h){
  const gx1=Math.min(MAP_GRID-1,Math.floor((wx+radiusWorld)/10000*MAP_GRID))
  const gy0=Math.max(0,Math.floor((wy-radiusWorld)/10000*MAP_GRID))
  const gy1=Math.min(MAP_GRID-1,Math.floor((wy+radiusWorld)/10000*MAP_GRID))
- let best=-1,bestD2=radiusWorld*radiusWorld
+ let bestActive=-1,bestActiveD2=radiusWorld*radiusWorld
+ let bestBg=-1,bestBgD2=radiusWorld*radiusWorld
  const xy=mapData.xy,active=mapState.activeIds
+ const isFiltered=active&&active.size<mapData.ids.length
  for(let gy=gy0;gy<=gy1;gy++){
   for(let gx=gx0;gx<=gx1;gx++){
    const bucket=mapGrid[gy*MAP_GRID+gx]
@@ -99,12 +102,16 @@ function mapFindNearest(sx,sy,w,h){
     const idx=bucket[k]
     const dx=xy[idx*2]-wx,dy=xy[idx*2+1]-wy
     const d2=dx*dx+dy*dy
-    const pref=active&&!active.has(mapData.ids[idx])?d2*2.2:d2
-    if(pref<bestD2&&d2<=radiusWorld*radiusWorld){bestD2=pref;best=idx}
+    if(d2>radiusWorld*radiusWorld)continue
+    if(!isFiltered||active.has(mapData.ids[idx])){
+     if(d2<bestActiveD2){bestActiveD2=d2;bestActive=idx}
+    }else if(d2<bestBgD2){
+     bestBgD2=d2;bestBg=idx
+    }
    }
   }
  }
- return best
+ return bestActive>=0?bestActive:bestBg
 }
 
 function mapSummaryText(p){
@@ -146,10 +153,59 @@ function flyToPaper(id){
  updateMapInspector()
 }
 
-function mapResetCam(){
+function mapAnimateCam(tx,ty,tz,dur=420){
+ const sx=mapCam.cx,sy=mapCam.cy,sz=mapCam.zoom
  cancelAnimationFrame(mapAnimId)
- mapCam={cx:5000,cy:5000,zoom:1}
+ const t0=performance.now()
+ function step(now){
+  const u=Math.min(1,(now-t0)/dur)
+  const ease=1-Math.pow(1-u,3)
+  mapCam.cx=sx+(tx-sx)*ease
+  mapCam.cy=sy+(ty-sy)*ease
+  mapCam.zoom=sz+(tz-sz)*ease
+  scheduleMapDraw()
+  if(u<1)mapAnimId=requestAnimationFrame(step)
+ }
+ mapAnimId=requestAnimationFrame(step)
+}
+
+function mapClearSelection(){
+ mapSelectedId=''
+ updateMapInspector()
  scheduleMapDraw()
+}
+
+function mapShowMoreResults(){
+ mapListLimit+=80
+ updateMapInspector()
+}
+
+function mapFitActive(){
+ if(!mapData||!mapById||!mapState.activeIds||!mapState.activeIds.size)return
+ const xy=mapData.xy,active=mapState.activeIds
+ if(active.size===1){
+  const onlyId=active.values().next().value
+  const idx=mapById.get(onlyId)
+  if(idx!=null)mapAnimateCam(xy[idx*2],xy[idx*2+1],4.2,420)
+  return
+ }
+ const xs=[],ys=[]
+ for(const pid of active){
+  const idx=mapById.get(pid)
+  if(idx!=null){xs.push(xy[idx*2]);ys.push(xy[idx*2+1])}
+ }
+ if(!xs.length)return
+ xs.sort((a,b)=>a-b);ys.sort((a,b)=>a-b)
+ const lo=Math.floor(xs.length*0.05),hi=Math.min(xs.length-1,Math.ceil(xs.length*0.95))
+ const x0=xs[lo],x1=xs[hi],y0=ys[lo],y1=ys[hi]
+ const cx=(x0+x1)/2,cy=(y0+y1)/2
+ const span=Math.max(800,x1-x0,y1-y0)
+ const tz=Math.max(1.0,Math.min(10,8200/span))
+ mapAnimateCam(cx,cy,tz,420)
+}
+
+function mapResetCam(){
+ mapAnimateCam(5000,5000,1,320)
 }
 
 function mapZoomBy(factor){
@@ -235,26 +291,35 @@ function drawMapCanvas(){
 
  // Draw background (filtered-out) context stars first
  if(inactive.length){
-  ctx.fillStyle=dark?'rgba(148,163,184,0.11)':'rgba(100,116,139,0.14)'
-  const s=Math.max(1.5,ptSize*0.75),hs=s/2
+  ctx.fillStyle=dark?'rgba(148,163,184,0.08)':'rgba(100,116,139,0.10)'
+  const s=Math.max(1.4,ptSize*0.72),hs=s/2
   for(let k=0;k<inactive.length;k+=2){
    ctx.fillRect(inactive[k]-hs,inactive[k+1]-hs,s,s)
   }
  }
 
  // Draw active points in batched color passes
- ctx.globalAlpha=mapCam.zoom<2?(dark?0.72:0.68):(dark?0.88:0.86)
- const useCircle=mapCam.zoom>=4.5
+ const activeCount=isFiltered?active.size:n
+ const boldFilter=isFiltered&&activeCount<=800
+ const medFilter=isFiltered&&!boldFilter&&activeCount<=3000
+ const useCircle=boldFilter||medFilter||mapCam.zoom>=4.5
+ const drawR=boldFilter?Math.max(3.6,ptSize*1.25):medFilter?Math.max(2.6,ptSize*0.9):half
+ ctx.globalAlpha=boldFilter?0.96:medFilter?0.9:(mapCam.zoom<2?(dark?0.72:0.68):(dark?0.88:0.86))
  for(const [color,coords] of buckets){
   ctx.fillStyle=color
   if(useCircle){
    ctx.beginPath()
    for(let k=0;k<coords.length;k+=2){
     const x=coords[k],y=coords[k+1]
-    ctx.moveTo(x+half,y)
-    ctx.arc(x,y,half,0,Math.PI*2)
+    ctx.moveTo(x+drawR,y)
+    ctx.arc(x,y,drawR,0,Math.PI*2)
    }
    ctx.fill()
+   if(boldFilter){
+    ctx.strokeStyle=dark?'#070c17':'#ffffff'
+    ctx.lineWidth=1.2
+    ctx.stroke()
+   }
   }else{
    for(let k=0;k<coords.length;k+=2){
     ctx.fillRect(coords[k]-half,coords[k+1]-half,ptSize,ptSize)
@@ -377,10 +442,39 @@ function updateMapInspector(){
   return
  }
  const pMap=mapState.paperById
+ const total=mapData.ids.length
+ const shown=mapState.activeIds?mapState.activeIds.size:total
+ const isFiltered=shown<total
  const selIdx=mapSelectedId?mapById.get(mapSelectedId):null
  if(selIdx==null){
-  const total=mapData.ids.length
-  const shown=mapState.activeIds?mapState.activeIds.size:total
+  if(isFiltered&&mapState.rows?.length){
+   const qText=$('searchInput')?.value?.trim()||''
+   const seen=new Set(),dedup=[]
+   for(const rp of mapState.rows){
+    if(seen.has(rp.id))continue
+    seen.add(rp.id)
+    dedup.push(rp)
+   }
+   const headLabel=qText
+    ?L('검색 결과 "'+esc(qText)+'" · '+number(dedup.length)+'편','Results for "'+esc(qText)+'" · '+number(dedup.length))
+    :L('필터 결과 · '+number(dedup.length)+'편','Filtered results · '+number(dedup.length))
+   const slice=dedup.slice(0,mapListLimit)
+   let rowsHtml=''
+   for(const rp of slice){
+    const tldr=mapSummaryText(rp)
+    rowsHtml+='<button class="map-result-row" onclick="flyToPaper(\''+rp.id+'\')">'+
+     '<div class="map-nbr-top"><span class="map-nbr-area"><i style="background:'+groups[rp.g][2]+'"></i>'+esc(name(rp.g))+' · '+rp.d+'</span></div>'+
+     '<div class="map-nbr-title">'+(rp.tHtml||esc(rp.t))+'</div>'+
+     (tldr?'<div class="map-result-tldr">'+esc(tldr.slice(0,110))+(tldr.length>110?'…':'')+'</div>':'')+
+     '</button>'
+   }
+   const rem=dedup.length-slice.length
+   box.innerHTML='<div class="map-results-head"><span>'+headLabel+'</span>'+
+    btn(L('⌖ 결과 맞춤','⌖ Fit'),'mapFitActive()',false,'chip')+
+    '</div><div class="map-results-list">'+rowsHtml+'</div>'+
+    (rem>0?'<button class="btn map-more-btn" onclick="mapShowMoreResults()">'+L('더 보기 (+'+Math.min(80,rem)+' / 남은 '+number(rem)+'편)','Show more (+'+Math.min(80,rem)+' / '+number(rem)+' left)')+'</button>':'')
+   return
+  }
   const modelName=mapData.model||'Qwen3-Embedding-4B'
   const modelDim=mapData.dim||2560
   box.innerHTML='<div class="map-inspector-empty"><h4>'+L('✦ 하이퍼스페이스 탐색 안내','✦ Explore Hyperspace')+'</h4><p>'+
@@ -406,7 +500,10 @@ function updateMapInspector(){
    '<div class="map-nbr-title">'+(np.tHtml||esc(np.t))+'</div>'+
    '<div class="sim-bar"><i style="width:'+sim+'%;background:'+groups[np.g][2]+'"></i></div></button>'
  }
- box.innerHTML='<div class="map-sel-card">'+
+ const backBtn=isFiltered
+  ?'<button class="chip map-back-btn" onclick="mapClearSelection()">'+L('← 검색 결과 ('+number(shown)+'편)','← Filtered results ('+number(shown)+')')+'</button>'
+  :''
+ box.innerHTML=backBtn+'<div class="map-sel-card">'+
   '<div class="map-sel-meta"><span class="l1-badge" style="color:'+groups[p.g][2]+';background:'+groups[p.g][2]+'18">'+esc(name(p.g))+'</span><span>'+p.d+'</span></div>'+
   '<h4>'+(p.tHtml||esc(p.t))+'</h4>'+
   (tldr?'<p class="map-sel-tldr">'+esc(tldr)+'</p>':'')+
@@ -499,6 +596,10 @@ async function renderMap(rows){
  }
  const total=mapData?mapData.ids.length:data.latest.total
  const shown=mapState.activeIds.size
+ const isFiltered=mapData?shown<total:false
+ const qText=$('searchInput')?.value?.trim()||''
+ const filterKey=qText+'|'+shown+'|'+(rows[0]?.id||'')+'|'+(rows[rows.length-1]?.id||'')
+ if(mapSelectedId&&((mapById&&!mapById.has(mapSelectedId))||(isFiltered&&!mapState.activeIds.has(mapSelectedId))))mapSelectedId=''
  $('list').innerHTML='<div class="map-shell">'+
   '<div class="map-toolbar">'+
   '<div class="seg-toggle">'+
@@ -512,6 +613,7 @@ async function renderMap(rows){
   '<div class="map-zoom-group">'+
    btn('+','mapZoomBy(1.4)',false,'chip')+
    btn('−','mapZoomBy(1/1.4)',false,'chip')+
+   (shown>0&&shown<total?btn(L('⌖ 결과 맞춤','⌖ Fit'),'mapFitActive()',false,'chip'):'')+
    btn(L('⟲ 전체 보기','⟲ Reset'),'mapResetCam()',false,'chip')+
   '</div>'+
   '<span class="map-meta-badge">'+(mapData?.model||'Qwen3-Embedding-4B')+' · '+(mapData?.dim||2560)+'D → UMAP 2D · '+number(shown)+' / '+number(total)+L('편',' papers')+'</span>'+
@@ -531,7 +633,15 @@ async function renderMap(rows){
    return
   }
  }
- if(mapSelectedId&&!mapById.has(mapSelectedId))mapSelectedId=''
+ if(mapSelectedId&&(!mapById.has(mapSelectedId)||(mapState.activeIds.size<mapData.ids.length&&!mapState.activeIds.has(mapSelectedId))))mapSelectedId=''
+ const filterChanged=filterKey!==mapLastFilterKey
+ if(filterChanged){
+  const hadPrev=mapLastFilterKey!==''
+  mapLastFilterKey=filterKey
+  mapListLimit=60
+  if(shown>0&&shown<mapData.ids.length)mapFitActive()
+  else if(hadPrev&&shown===mapData.ids.length)mapResetCam()
+ }
  bindMapEvents()
  updateMapInspector()
  drawMapCanvas()

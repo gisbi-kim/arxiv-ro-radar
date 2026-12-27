@@ -1389,6 +1389,25 @@ body.drawer-open .feed-main { padding-right: min(560px, 46vw); transition: paddi
   text-transform: uppercase; letter-spacing: 0.03em; padding-top: 2px;
 }
 .map-nbr-list { display: flex; flex-direction: column; gap: 7px; }
+.map-results-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 12px; font-weight: 700; color: var(--title-color);
+  padding-bottom: 4px; border-bottom: 1px solid var(--border);
+}
+.map-results-list { display: flex; flex-direction: column; gap: 7px; }
+.map-result-row {
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 9px; padding: 9px 10px; text-align: left; width: 100%;
+  display: flex; flex-direction: column; gap: 4px;
+  transition: border-color 0.12s, background 0.12s;
+}
+.map-result-row:hover { border-color: var(--sky); background: var(--surface-hover); }
+.map-result-tldr {
+  font-size: 11px; color: var(--text-dim); line-height: 1.42; word-break: keep-all;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.map-back-btn { align-self: flex-start; font-size: 11.5px; font-weight: 600; margin-bottom: 2px; }
+.map-more-btn { width: 100%; justify-content: center; margin-top: 2px; font-size: 11.5px; }
 .map-neighbor-row {
   background: var(--surface-2); border: 1px solid var(--border);
   border-radius: 9px; padding: 9px 10px; text-align: left; width: 100%;
