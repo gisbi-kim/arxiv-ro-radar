@@ -38,6 +38,9 @@ function chooseSub(parent,i){
  tag=''
  render()
 }
+const foldText=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+const parseQuery=raw=>foldText(raw).replace(/[,;()]+/g,' ').trim().split(/\s+/).filter(Boolean)
+const wordMatches=(hay,w)=>{if(!hay)return false;if(hay.includes(w))return true;const wc=w.replace(/[-_.'’]+/g,'');return wc.length>=2&&wc!==w&&hay.includes(wc)}
 const number=n=>n.toLocaleString('en-US')
 const btn=(label,action,active=false,cls='chip')=>'<button class="'+cls+(active?' active':'')+'" onclick="'+action+'">'+label+'</button>'
 function reset(v=0){treeMode='auto';rankFilters=[];rankQuery="";view=v;group=sub=-1;month=tag=kind=date=$('searchInput').value='';days=0;$('sort').selectedIndex=0;render()}
@@ -267,10 +270,10 @@ function drawView(n){
  let sort=$('sort').selectedIndex===1
  $('sort').innerHTML='<option>'+L('최신순','Newest')+'</option><option>'+L('오래된 순','Oldest')+'</option>'
  $('sort').selectedIndex=+sort
- const words=$('searchInput').value.toLowerCase().trim().split(/\s+/)
+ const words=parseQuery($('searchInput').value)
  const filtered=!!(n||rankFilters.length||month||view!==0||kind||days||date||words[0]||group>=0||tag||sort)
  const preview=!archiveReady&&!filtered
- const pool=all.filter(p=>(!rankFilters.length||rankFilters.every(e=>hasEntity(p,e)))&&(!month||p.d.startsWith(month))&&(view!==1||saved.has(p.id))&&(!kind||p.k===kind)&&(!days||p.d>=cutoff)&&(!date||date===p.d)&&(!words[0]||words.every(w=>(p.search??=[p.id,p.t,p.b,(p.tHtml||'').replace(/<[^>]*>/g,''),...data.fields[p.g][p.sub],...p.tags,...(p.tldr||[]),...(p.org?.top.map(pair=>pair[0])||[]),...(p.org?.people?.flatMap(list=>list.flatMap(([a])=>[a,a.normalize('NFD').replace(/[\u0300-\u036f]/g,'')]))||[])].join(' ').toLowerCase()).includes(w))))
+ const pool=all.filter(p=>(!rankFilters.length||rankFilters.every(e=>hasEntity(p,e)))&&(!month||p.d.startsWith(month))&&(view!==1||saved.has(p.id))&&(!kind||p.k===kind)&&(!days||p.d>=cutoff)&&(!date||date===p.d)&&(!words[0]||words.every(w=>{const hay=(p.search??=foldText([p.id,p.t,p.t.replace(/[-_]+/g,''),p.b,(p.tHtml||'').replace(/<[^>]*>/g,''),...data.fields[p.g][p.sub],...p.tags,...(p.tldr||[]),...(p.org?.top.map(pair=>pair[0])||[]),...(p.org?.people?.flatMap(list=>list.flatMap(([a])=>[a,a.replace(/[-.'’]+/g,''),a.replace(/[\s\-.'’]+/g,'')]))||[])].join(' ')));return wordMatches(hay,w)})))
  const rows=pool.filter(p=>(group<0||p.g===group)&&(sub<0||p.sub===sub)&&(!tag||p.tags.includes(tag)))
  // The inline snapshot also contains older versions for the detail dialog.
  if(preview&&rows.length>50)rows.length=50
