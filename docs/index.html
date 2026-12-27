@@ -1,11 +1,13 @@
 <!doctype html>
 <html lang="ko" data-theme="light">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:,"><title>arXiv Robotics Radar · cs.RO</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230284c7'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='white' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23a5b4fc'/%3E%3C/svg%3E"><title>arXiv Robotics Radar · cs.RO</title>
 <link rel="stylesheet" href="styles.css?v=3">
 <style>
 .topbar,.feed-toolbar,.topbar-actions{flex-wrap:wrap}.feed-toolbar{background:var(--rail-bg)}
-.brand{text-decoration:none;color:inherit}.feed-main{background:var(--surface)}
+[data-theme=dark]{--text-muted:#94a3b8}
+[data-theme=light]{--text-muted:#556278}
+.brand{text-decoration:none;color:inherit}.brand:hover{text-decoration:none}.brand-logo{background:linear-gradient(135deg,#0284c7,#6366f1);color:#fff;box-shadow:inset 0 1px 0 #fff3}.feed-main{background:var(--surface)}
 a{color:var(--sky);text-decoration:none}a:hover{text-decoration:underline}
 button{font:inherit;cursor:pointer;color:inherit;border:0}.paper,.star,.bar{background:none}.kpi-card{background:var(--surface)}[data-theme=dark] .l1-badge{filter:brightness(1.65)}
 .search-scope{font-size:12px;color:var(--text-dim);line-height:1.5;word-break:keep-all}
@@ -20,9 +22,9 @@ button{font:inherit;cursor:pointer;color:inherit;border:0}.paper,.star,.bar{back
 dialog{margin:auto 0 auto auto;background:var(--surface);color:var(--text);width:min(520px,100%);height:100dvh;max-height:none;border:1px solid var(--border);padding:24px}
 dialog::backdrop{background:#02061766}dialog p{margin:20px 0;font-size:15px;line-height:1.8;overflow-wrap:anywhere}
 #pages{display:flex;align-items:center;gap:18px;padding:16px;justify-content:center}
-#chart{padding:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:25px}
-.bar{display:grid;grid-template-columns:115px 1fr 42px;text-align:left;width:100%;align-items:center;padding:6px 0;gap:10px}
-.bar:hover{background:var(--surface-hover)}.bar i{height:13px;border-radius:3px}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+#list{min-width:0}
+#list table{font-variant-numeric:tabular-nums}
 h3{margin:10px 0}.kpi-card{font-family:inherit}.feed-table td{padding:5px 10px}
 .feed-table .meta{margin-top:1px;line-height:1.3}
 #mobile{display:none}.search-wrap{min-width:200px}
@@ -47,7 +49,7 @@ h3{margin:10px 0}.kpi-card{font-family:inherit}.feed-table td{padding:5px 10px}
 <header class="topbar">
 <a class="brand" href="./"><div class="brand-logo">RO</div><div><div class="brand-title">arXiv Robotics Radar</div><div class="brand-sub"><span class="live-dot"></span><span id="stamp">cs.RO</span></div></div></a>
 <nav class="nav-tabs" id="tabs"></nav>
-<div class="topbar-actions"><button class="btn btn-ghost" id="about"></button><div class="lang-switch"><button class="lang-opt" id="ko">한국어</button><button class="lang-opt" id="en">English</button></div><button class="btn btn-ghost" id="theme"></button></div>
+<div class="topbar-actions"><a class="radar-switch" id="cvLink" href="https://gisbi-kim.github.io/arxiv-cv-radar/?lang=ko&amp;size=1000"><span class="radar-switch-badge is-cv" aria-hidden="true">CV</span><span>컴퓨터 비전</span><span class="radar-switch-arrow" aria-hidden="true">↗</span></a><button class="btn btn-ghost" id="about"></button><div class="lang-switch"><button class="lang-opt" id="ko">한국어</button><button class="lang-opt" id="en">English</button></div><button class="btn btn-ghost" id="theme"></button></div>
 </header>
 <section class="kpi-strip" id="kpi"></section>
 <main class="feed-layout"><aside class="filter-rail" id="rail"></aside>

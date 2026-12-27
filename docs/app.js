@@ -163,11 +163,11 @@ function openPeriod(period,area){
 }
 function annualChart(rows,full){
  const monthly=!!month
- const bins=new Map()
+ const bins=new Map(),labels=axis()
  for(const p of rows){
-  if(!monthly && p.d.startsWith('2024-'))continue
+  if(!monthly && !date && p.d.startsWith('2024-'))continue
   const key=p.d.slice(0,monthly?7:4)
-  if(!bins.has(key))bins.set(key,{key,total:0,counts:axis().map(()=>0),first:p.d,last:p.d})
+  if(!bins.has(key))bins.set(key,{key,total:0,counts:labels.map(()=>0),first:p.d,last:p.d})
   const b=bins.get(key)
   b.total++
   b.counts[axisId(p)]++
@@ -177,31 +177,49 @@ function annualChart(rows,full){
  if(!bins.size)return ''
  const periods=[...bins.values()].sort((a,b)=>a.key.localeCompare(b.key))
  const max=Math.max(...periods.map(b=>b.total))
- const percent=(b,i)=>(100*b.counts[i]/b.total).toFixed(1)+'%'
+ const shareVal=(b,i)=>100*b.counts[i]/b.total
+ const percent=(b,i)=>shareVal(b,i).toFixed(1)+'%'
  const action=(b,i)=>'openPeriod(&quot;'+b.key+'&quot;,'+i+')'
  const title=monthly?month.slice(0,4)+L('년 월별 수집량',' monthly volume'):L('연도별 수집량','Annual volume')
  const unit=full?L('건',' notices'):L('편',' papers')
  const note=full?L('수정·반복 공지를 포함한 수집일 기준','By receipt date, including revisions and repeats'):L('논문별 최신 버전의 수집일 기준','By receipt date of the latest version per paper')
+ const legend=labels.map((g,i)=>btn('<i style="background:'+g[2]+'"></i>'+esc(axisName(i)),'pickAxis('+i+');archive=statsArchive;view=0;render()',false,'legend-pill')).join('')
  const bars=periods.map(b=>{
   const range=b.first.slice(5).replace('-','/')+' – '+b.last.slice(5).replace('-','/')
+  const barRatio=shareMode?1:b.total/max
   const segments=b.counts.map((n,i)=>{
    if(!n)return ''
+   const pctNum=shareVal(b,i)
+   const visualPct=pctNum*barRatio
    const label=b.key+' · '+axisName(i)+' · '+number(n)+unit+' ('+percent(b,i)+')'
-   return '<button title="'+label+'" aria-label="'+label+'" onclick="'+action(b,i)+'" style="background:'+axis()[i][2]+';width:'+100*n/b.total+'%"></button>'
+   const inner=visualPct>=8.5?'<span class="seg-pct">'+Math.round(pctNum)+'%</span>':''
+   return '<button title="'+label+'" aria-label="'+label+'" onclick="'+action(b,i)+'" style="background:'+labels[i][2]+';width:'+pctNum+'%">'+inner+'</button>'
   }).join('')
   return '<div class="year-row">'+btn('<strong>'+b.key+'</strong><small>'+range+'</small>',action(b,-1),false,'period')+
-   '<div class="track"><div class="stack" style="width:'+(shareMode?100:100*b.total/max)+'%">'+segments+'</div></div>'+
+   '<div class="track"><div class="stack" style="width:'+100*barRatio+'%">'+segments+'</div></div>'+
    btn(number(b.total)+unit,action(b,-1),false,'year-total')+'</div>'
  }).join('')
- const table=axis().map((g,i)=>'<tr><th scope="row"><i style="background:'+g[2]+'"></i>'+axisName(i)+'</th>'+periods.map(b=>{
-  const n=b.counts[i]
-  return '<td>'+(n?btn('<strong>'+percent(b,i)+'</strong> <small>'+number(n)+L(full?'건':'편','')+'</small>',action(b,i),false,'area-cell'):'—')+'</td>'
- }).join('')+'</tr>').join('')
- return '<section id="annual"><div class="year-head"><h3>'+title+'</h3><div class="chip-row">'+
+ const showDelta=periods.length>=2&&periods.length<=6
+ const maxShare=Math.max(1,...periods.flatMap(b=>b.counts.map((_,i)=>shareVal(b,i))))
+ const table=labels.map((g,i)=>{
+  let deltaCell=''
+  if(showDelta){
+   const d=shareVal(periods[periods.length-1],i)-shareVal(periods[periods.length-2],i)
+   const cls=d>=0.15?'delta-up':d<=-0.15?'delta-down':'delta-flat'
+   const sign=d>=0.05?'+':''
+   deltaCell='<td><span class="delta-pill '+cls+'">'+sign+d.toFixed(1)+'%p</span></td>'
+  }
+  return '<tr><th scope="row"><i style="background:'+g[2]+'"></i>'+esc(axisName(i))+'</th>'+periods.map(b=>{
+   const n=b.counts[i]
+   const w=Math.min(100,100*shareVal(b,i)/maxShare)
+   return '<td>'+(n?btn('<strong>'+percent(b,i)+'</strong><small>'+number(n)+L(full?'건':'편','')+'</small><span class="cell-bar" style="width:'+w.toFixed(1)+'%;background:'+g[2]+'"></span>',action(b,i),false,'area-cell'):'—')+'</td>'
+  }).join('')+deltaCell+'</tr>'
+ }).join('')
+ return '<section class="stats-card annual-card"><div class="stats-card-head"><div><h3>'+title+'</h3><p class="stats-sub">'+note+L(' · 날짜는 해당 기간의 첫 수집일과 마지막 수집일입니다.',' · Dates indicate the first and last matching records.')+'</p></div><div class="seg-toggle">'+
   btn(L('수집 수','Count'),'shareMode=false;render()',!shareMode)+btn(L('분야 비율','Share'),'shareMode=true;render()',shareMode)+'</div></div>'+
-  '<p>'+note+L(' · 날짜는 해당 기간의 첫 수집일과 마지막 수집일입니다.',' · Dates indicate the first and last matching records.')+'</p>'+
-  bars+'<div class="year-head"><h3>'+L('연구 분야별 비율','Research area shares')+'</h3><p>'+L('비율이나 막대를 누르면 목록이 열립니다.','Select a share or bar to see matching papers.')+'</p></div>'+
-  '<div class="matrix"><table><thead><tr><th>'+(group<0?L('주 연구 분야','Primary area'):L('세부 분야','Subfield'))+'</th>'+periods.map(b=>'<th>'+b.key+'</th>').join('')+'</tr></thead><tbody>'+table+'</tbody></table></div></section>'
+  '<div class="stats-legend">'+legend+'</div><div class="annual-bars">'+bars+'</div></section>'+
+  '<section class="stats-card matrix-card"><div class="stats-card-head"><div><h3>'+L('연구 분야별 비율','Research area shares')+'</h3><p class="stats-sub">'+L('비율이나 막대를 누르면 해당 논문 목록이 열립니다.','Select a share or bar to view matching papers.')+'</p></div></div>'+
+  '<div class="matrix"><table><thead><tr><th>'+(group<0?L('주 연구 분야','Primary area'):L('세부 분야','Subfield'))+'</th>'+periods.map(b=>'<th>'+b.key+'</th>').join('')+(showDelta?'<th>'+L('증감','Δ')+'</th>':'')+'</tr></thead><tbody>'+table+'</tbody></table></div></section>'
 }
 
 function render(n=0,edit=''){
@@ -210,6 +228,9 @@ function render(n=0,edit=''){
 }
 function drawView(n){
  document.documentElement.lang=lang
+ $('cvLink').innerHTML='<span class="radar-switch-badge is-cv" aria-hidden="true">CV</span><span>'+L('컴퓨터 비전','Vision')+'</span><span class="radar-switch-arrow" aria-hidden="true">↗</span>'
+ $('cvLink').href='https://gisbi-kim.github.io/arxiv-cv-radar/?lang='+lang+'&size='+pageSize+(view===2?'&view=stats'+(report&&report<4?'&report='+reports[report]:''):'')
+ $('cvLink').title=L('arXiv Computer Vision Radar (cs.CV)로 이동','Open arXiv Computer Vision Radar (cs.CV)')
  $('stamp').textContent='cs.RO · '+data.checked.slice(0,16).replace('T',' ')+' KST'
  for(let l of ['ko','en'])$(l).classList.toggle('active',l===lang)
  $('about').textContent=L('ⓘ 출처','ⓘ Source')
@@ -283,13 +304,26 @@ function drawView(n){
  if(!rows.length){$('list').innerHTML='<div class="empty-cell">'+(view===1&&!saved.size?L('☆를 눌러 이 브라우저에 논문을 보관하세요.','Click ☆ to save papers in this browser.'):L('조건에 맞는 논문이 없습니다.','No matching papers.'))+'</div>';return}
  if(view===2){
   if(report){showRanks(rows,full);return}
-  function chart(title,values){
-   const max=Math.max(...values.map(v=>v[1]))
-   return '<section><h3>'+title+'</h3>'+values.map(([x,y,c,a])=>btn('<span>'+x+'</span><i style="width:'+100*y/max+'%;background:'+c+'"></i>'+y,a+';archive=statsArchive;view=0;render()',false,'bar')).join('')+'</section>'
-  }
+  const unit=full?L('건',' notices'):L('편',' papers')
+  const areaValues=axis().map((g,i)=>[axisName(i),rows.filter(p=>axisId(p)===i).length,g[2],'pickAxis('+i+')']).sort((a,b)=>b[1]-a[1])
+  const areaMax=Math.max(1,...areaValues.map(v=>v[1]))
+  const distCard='<section class="stats-card dist-card"><div class="stats-card-head"><div><h3>'+(group<0?L('연구 분야별 분포','By area'):L('세부 분야별 분포','By subfield'))+'</h3><p class="stats-sub">'+L('막대를 누르면 해당 분야 피드로 이동합니다.','Select a bar to filter the feed.')+'</p></div><span class="stats-badge">'+number(rows.length)+unit+'</span></div><div class="dist-list">'+
+   areaValues.map(([x,y,c,a])=>btn('<span class="dist-label"><i style="background:'+c+'"></i><span>'+esc(x)+'</span></span><span class="dist-track"><i style="width:'+(100*y/areaMax).toFixed(1)+'%;background:'+c+'"></i></span><span class="dist-val"><b>'+number(y)+'</b><small>'+pct(y,rows.length)+'</small></span>',a+';archive=statsArchive;view=0;render()',false,'dist-row')).join('')+'</div></section>'
   const dates={}
   for(let p of rows)dates[p.d]=(dates[p.d]||0)+1
-  $('list').innerHTML=annualChart(rows,full)+'<div id="chart">'+chart((group<0?L('연구 분야별 분포','By area'):L('세부 분야별 분포','By subfield')),axis().map((g,i)=>[axisName(i),rows.filter(p=>axisId(p)===i).length,g[2],'pickAxis('+i+')']).sort((a,b)=>b[1]-a[1]))+chart(L('수집일별 분포 · 최근 30회','By date · latest 30'),Object.keys(dates).sort().reverse().slice(0,30).map(d=>[d,dates[d],'var(--sky)',"date='"+d+"'"]))+'</div>'
+  const recent=Object.keys(dates).sort().reverse().slice(0,30).reverse().map(d=>[d,dates[d]])
+  const dayMax=Math.max(1,...recent.map(v=>v[1]))
+  const dayAvg=recent.length?recent.reduce((s,v)=>s+v[1],0)/recent.length:0
+  const avgPct=Math.min(96,100*dayAvg/dayMax)
+  const latestDay=recent[recent.length-1]
+  const midDay=recent[Math.floor(recent.length/2)]
+  const dailyCols=recent.map(([d,v])=>{
+   const h=Math.max(2,100*v/dayMax)
+   const lbl=d+' · '+number(v)+unit
+   return '<button class="daily-col" aria-label="'+lbl+'" onclick="date=\''+d+'\';archive=statsArchive;view=0;render()"><span class="daily-tip"><b>'+d+'</b> · '+number(v)+unit+'</span><span class="daily-bar" style="height:'+h.toFixed(1)+'%"></span></button>'
+  }).join('')
+  const dailyCard='<section class="stats-card daily-card"><div class="stats-card-head"><div><h3>'+L('수집일별 추이 · 최근 '+recent.length+'회','Daily trend · latest '+recent.length)+'</h3><p class="stats-sub">'+L('오래된 날짜 → 최신 날짜 · 막대를 누르면 해당 날짜 목록이 열립니다.','Oldest → newest · select any bar to filter by date.')+'</p></div><div class="daily-stats"><span class="daily-stat">'+L('최대','Peak')+'<b>'+number(dayMax)+'</b></span><span class="daily-stat">'+L('평균','Avg')+'<b>'+number(Math.round(dayAvg))+'</b></span>'+(latestDay?'<span class="daily-stat">'+L('최근','Latest')+'<b>'+number(latestDay[1])+'</b></span>':'')+'</div></div><div class="daily-chart-wrap"><div class="daily-plot"><div class="daily-grid-line" style="bottom:100%"><span>'+number(dayMax)+'</span></div><div class="daily-grid-line" style="bottom:50%"><span>'+number(Math.round(dayMax/2))+'</span></div><div class="daily-grid-line" style="bottom:0"><span>0</span></div><div class="daily-avg-line" style="bottom:'+avgPct.toFixed(1)+'%"><span>'+L('평균 ','Avg ')+number(Math.round(dayAvg))+'</span></div>'+dailyCols+'</div><div class="daily-axis"><span>'+(recent[0]?recent[0][0].slice(5):'')+'</span><span>'+(recent.length>2&&midDay?midDay[0].slice(5):'')+'</span><span>'+(latestDay?latestDay[0].slice(5):'')+'</span></div></div></section>'
+  $('list').innerHTML='<div class="stats-shell">'+annualChart(rows,full)+'<div class="stats-charts-grid">'+distCard+dailyCard+'</div></div>'
   return
  }
  $('list').innerHTML='<table class="feed-table"><thead><tr>'+[L('수집일','Date'),L('연구 분야','Area'),L('논문 제목 · 주제 · 소속기관','Paper · Topics · Affiliations'),'arXiv','☆'].map((x,i)=>'<th style="width:'+['105px','130px','auto','118px','48px'][i]+'">'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.slice(page*pageSize,(page+1)*pageSize).map(p=>'<tr onclick="openPaper('+p.idx+')"><td class="col-date">'+p.d+'<div class="meta">'+p.k+' · v'+p.v+'</div></td><td><span class="l1-badge" style="color:'+groups[p.g][2]+';background:'+groups[p.g][2]+'15">'+name(p.g)+'</span><div class="subfield">'+childName(p.g,p.sub)+'</div></td><td><button class="paper">'+(p.tHtml||esc(p.t))+'</button>'+brief(p)+'<div class="meta">'+p.tags.slice(0,5).join('　·　')+'</div>'+orgLine(p)+'</td><td><a onclick="event.stopPropagation()" target="_blank" rel="noopener" href="https://arxiv.org/abs/'+p.id+'v'+p.v+'">'+p.id+' ↗</a></td><td>'+btn(saved.has(p.id)?'★':'☆',"event.stopPropagation();star('"+p.id+"')",false,'star')+'</td></tr>').join('')+'</tbody></table>'
