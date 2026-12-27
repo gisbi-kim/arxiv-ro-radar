@@ -41,7 +41,7 @@ function showPanel(name){
  panel=name
  syncLink()
 }
-const views=['feed','saved','stats']
+const views=['feed','saved','stats','map']
 const rankSizes=[20,50,100,500,1000]
 function linkState(){
  const u=new URL(location.href)

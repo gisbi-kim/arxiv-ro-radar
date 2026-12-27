@@ -81,11 +81,18 @@ for(const [period,rows] of buckets){
 const ids=new Set([...unique.slice(0,50),...papers.slice(0,50)].map(p=>p.id))
 const first=[]
 papers.forEach((p,idx)=>{if(ids.has(p.id))first.push({...p,idx})})
-const snapshot={fields:fields.map(items=>items.map(([ko,en])=>[ko,en])),checked,files,first,months:[...new Set(papers.map(p=>p.d.slice(0,7)))],latest:stats(unique),notices:stats(papers)}
+let mapFile=''
+if(fs.existsSync('map.json')){
+ const mapBytes=fs.readFileSync('map.json')
+ mapFile='map-'+createHash('sha256').update(mapBytes).digest('hex').slice(0,16)+'.json'
+ fs.writeFileSync('dist/'+mapFile,mapBytes)
+ fs.writeFileSync('dist/'+mapFile+'.gz',gzipSync(mapBytes))
+}
+const snapshot={fields:fields.map(items=>items.map(([ko,en])=>[ko,en])),checked,files,...(mapFile?{mapFile}:{}),first,months:[...new Set(papers.map(p=>p.d.slice(0,7)))],latest:stats(unique),notices:stats(papers)}
 const safe=JSON.stringify(snapshot).replaceAll('<','\\u003c')
 const html=read('index.html')
  .replace('<link rel="stylesheet" href="styles.css?v=3">',()=>'<style>'+read('styles.css')+'</style>')
- .replace('<!--BOOT-->',()=>'<script id="snapshot" type="application/json">'+safe+'</script><script>'+read('topics.js')+'\n'+read('regions.js')+'\n'+read('rankings.js')+'\n'+read('links.js')+'\n'+read('app.js')+'</script>')
+ .replace('<!--BOOT-->',()=>'<script id="snapshot" type="application/json">'+safe+'</script><script>'+read('topics.js')+'\n'+read('regions.js')+'\n'+read('rankings.js')+'\n'+read('links.js')+'\n'+read('map.js')+'\n'+read('app.js')+'</script>')
 if(!html.includes('id="snapshot"')||html.includes('rel="stylesheet"'))throw Error('Check page template')
 fs.writeFileSync('dist/index.html',html)
 fs.copyFileSync('docs/papers.json','dist/papers.json')
