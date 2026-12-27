@@ -257,7 +257,7 @@ function drawView(n){
  $('month').onchange=e=>{month=e.target.value;days=0;date='';render()}
  const cutoff=new Date(Date.parse(data.checked.slice(0,10))-(days-1)*86400000).toISOString().slice(0,10)
  $('kpi').innerHTML=[[full?L('전체 공지','All notices'):L('전체 논문','Papers'),stats.total,'','archive='+full+';reset()'],[L('최근 7일','Last 7 days'),stats.week,'sky','archive='+full+';reset();days=7;render()'],[L('최근 공지 ','Latest ')+latest.slice(5),stats.last,'emerald','archive='+full+';reset();date=all[0].d;render()'],[L('보관함','Saved'),saved.size,'amber','reset(1)']].map(([x,y,c,a])=>btn('<span class="kpi-label">'+x+'</span><span class="kpi-value accent-'+c+'">'+number(y)+'</span>',a,false,'kpi-card clickable')).join('')
- $('searchInput').placeholder=L('제목, 전체 초록, 소속기관, 주제, ID 검색  /','Search title, full abstract, institution, topic or ID  /')
+ $('searchInput').placeholder=L('제목, 전체 초록, 저자, 소속기관, 주제, ID 검색  /','Search title, abstract, author, institution, topic or ID  /')
  const sizeMenu=$('pageSize')
  sizeMenu.hidden=view===2||view===3
  $('sort').hidden=view===2||view===3
@@ -270,7 +270,7 @@ function drawView(n){
  const words=$('searchInput').value.toLowerCase().trim().split(/\s+/)
  const filtered=!!(n||rankFilters.length||month||view!==0||kind||days||date||words[0]||group>=0||tag||sort)
  const preview=!archiveReady&&!filtered
- const pool=all.filter(p=>(!rankFilters.length||rankFilters.every(e=>hasEntity(p,e)))&&(!month||p.d.startsWith(month))&&(view!==1||saved.has(p.id))&&(!kind||p.k===kind)&&(!days||p.d>=cutoff)&&(!date||date===p.d)&&(!words[0]||words.every(w=>(p.search??=[p.id,p.t,p.b,(p.tHtml||'').replace(/<[^>]*>/g,''),...data.fields[p.g][p.sub],...p.tags,...(p.tldr||[]),...(p.org?.top.map(pair=>pair[0])||[])].join(' ').toLowerCase()).includes(w))))
+ const pool=all.filter(p=>(!rankFilters.length||rankFilters.every(e=>hasEntity(p,e)))&&(!month||p.d.startsWith(month))&&(view!==1||saved.has(p.id))&&(!kind||p.k===kind)&&(!days||p.d>=cutoff)&&(!date||date===p.d)&&(!words[0]||words.every(w=>(p.search??=[p.id,p.t,p.b,(p.tHtml||'').replace(/<[^>]*>/g,''),...data.fields[p.g][p.sub],...p.tags,...(p.tldr||[]),...(p.org?.top.map(pair=>pair[0])||[]),...(p.org?.people?.flatMap(list=>list.flatMap(([a])=>[a,a.normalize('NFD').replace(/[\u0300-\u036f]/g,'')]))||[])].join(' ').toLowerCase()).includes(w))))
  const rows=pool.filter(p=>(group<0||p.g===group)&&(sub<0||p.sub===sub)&&(!tag||p.tags.includes(tag)))
  // The inline snapshot also contains older versions for the detail dialog.
  if(preview&&rows.length>50)rows.length=50
@@ -304,7 +304,7 @@ function drawView(n){
  if(words[0]){
   const hint=document.createElement('span')
   hint.className='search-scope'
-  hint.textContent=L('검색 범위  ·  제목, 전체 초록, 세부 분야, 주제, 상위 5개 소속기관, arXiv ID  ·  PDF 본문 제외','Search covers titles, full abstracts, subfields, topics, top five institutions and arXiv IDs. PDF text is excluded.')
+  hint.textContent=L('검색 범위  ·  제목, 전체 초록, 저자(소속 확인 논문), 세부 분야, 주제, 상위 5개 소속기관, arXiv ID  ·  PDF 본문 제외','Search covers titles, full abstracts, authors (matched papers), subfields, topics, top five institutions and arXiv IDs. PDF text is excluded.')
   $('filters').append(hint)
  }
  page=Math.max(0,Math.min(n,Math.ceil(total/pageSize)-1))
