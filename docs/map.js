@@ -603,6 +603,10 @@ async function renderMap(rows){
    (shown>0&&shown<total?btn(L('⌖ 결과 맞춤','⌖ Fit'),'mapFitActive()',false,'chip'):'')+
    btn(L('⟲ 전체 보기','⟲ Reset'),'mapResetCam()',false,'chip')+
   '</div>'+
+  '<div class="map-dl-group">'+
+   '<a class="chip map-dl-btn" href="./'+data.mapFile+'" download="arxiv-ro-map-qwen3-4b.json" title="'+L('UMAP 2D 좌표 및 Top-6 유사 논문 그래프 JSON 다운로드 (약 2 MB)','Download UMAP 2D coordinates and Top-6 neighbor graph JSON (~2 MB)')+'">'+L('⬇ 지도 JSON','⬇ Map JSON')+'</a>'+
+   '<a class="chip map-dl-btn" href="https://github.com/gisbi-kim/arxiv-ro-radar/releases/download/embeddings-qwen3-4b/ro_qwen3_embedding_4b.npz" target="_blank" rel="noopener" title="'+L('전체 2560차원 Qwen3-Embedding-4B 벡터 + arXiv ID 다운로드 (float16, 136 MB)','Download full 2560D Qwen3-Embedding-4B vectors + arXiv IDs (float16, 136 MB)')+'">'+L('⬇ 2560D (.npz)','⬇ 2560D (.npz)')+'</a>'+
+  '</div>'+
   '<span class="map-meta-badge">'+(mapData?.model||'Qwen3-Embedding-4B')+' · '+(mapData?.dim||2560)+'D → UMAP 2D · '+number(shown)+' / '+number(total)+L('편',' papers')+'</span>'+
   '</div>'+
   '<div class="map-workspace">'+

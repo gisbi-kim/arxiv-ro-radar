@@ -1326,6 +1326,9 @@ body.drawer-open .feed-main { padding-right: min(560px, 46vw); transition: paddi
 }
 .map-zoom-group { display: inline-flex; align-items: center; gap: 4px; }
 .map-zoom-group .chip { min-width: 30px; text-align: center; font-weight: 700; }
+.map-dl-group { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.map-dl-btn { text-decoration: none; display: inline-flex; align-items: center; gap: 3px; }
+.map-dl-btn:hover { text-decoration: none; border-color: var(--sky); color: var(--sky); }
 .map-meta-badge {
   margin-left: auto;
   font-size: 11px; font-weight: 600; color: var(--text-dim);
