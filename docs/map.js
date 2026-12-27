@@ -1,7 +1,7 @@
 // Qwen3-Embedding Hyperspace Affinity Map & Detail Similar-Papers Module
 let mapData=null, mapPromise=null, mapById=null, mapGrid=null
 let mapColorMode='area', mapShowEdges=true, mapShowLabels=true
-let mapSelectedId='', mapHoverIdx=-1
+let mapSelectedId='', mapHoverIdx=-1, mapPendingFlyId=''
 let mapLastFilterKey='', mapListLimit=60
 let mapCam={cx:5000,cy:5000,zoom:1}, mapAnimId=0
 let mapState={rows:null,activeIds:null,paperById:null,raf:0,resizeObs:null}
@@ -127,6 +127,7 @@ function flyToPaper(id){
  if(!id)return
  mapSelectedId=id
  if(view!==3){
+  mapPendingFlyId=id
   if($('detail')?.open){activePaper='';$('detail').close()}
   view=3
   render()
@@ -135,21 +136,7 @@ function flyToPaper(id){
  if(!mapData||!mapById)return
  const idx=mapById.get(id)
  if(idx==null)return
- const tx=mapData.xy[idx*2],ty=mapData.xy[idx*2+1]
- const tz=Math.max(mapCam.zoom,4.2)
- const sx=mapCam.cx,sy=mapCam.cy,sz=mapCam.zoom
- cancelAnimationFrame(mapAnimId)
- const t0=performance.now(),dur=460
- function step(now){
-  const u=Math.min(1,(now-t0)/dur)
-  const ease=1-Math.pow(1-u,3)
-  mapCam.cx=sx+(tx-sx)*ease
-  mapCam.cy=sy+(ty-sy)*ease
-  mapCam.zoom=sz+(tz-sz)*ease
-  scheduleMapDraw()
-  if(u<1)mapAnimId=requestAnimationFrame(step)
- }
- mapAnimId=requestAnimationFrame(step)
+ mapAnimateCam(mapData.xy[idx*2],mapData.xy[idx*2+1],Math.max(mapCam.zoom,4.5),460)
  updateMapInspector()
 }
 
@@ -633,18 +620,30 @@ async function renderMap(rows){
    return
   }
  }
- if(mapSelectedId&&(!mapById.has(mapSelectedId)||(mapState.activeIds.size<mapData.ids.length&&!mapState.activeIds.has(mapSelectedId))))mapSelectedId=''
- const filterChanged=filterKey!==mapLastFilterKey
- if(filterChanged){
-  const hadPrev=mapLastFilterKey!==''
+ if(mapPendingFlyId&&mapById.has(mapPendingFlyId)){
+  const targetId=mapPendingFlyId
+  mapPendingFlyId=''
+  mapSelectedId=targetId
   mapLastFilterKey=filterKey
-  mapListLimit=60
-  if(shown>0&&shown<mapData.ids.length)mapFitActive()
-  else if(hadPrev&&shown===mapData.ids.length)mapResetCam()
+  const idx=mapById.get(targetId)
+  bindMapEvents()
+  updateMapInspector()
+  drawMapCanvas()
+  mapAnimateCam(mapData.xy[idx*2],mapData.xy[idx*2+1],4.5,460)
+ }else{
+  if(mapSelectedId&&(!mapById.has(mapSelectedId)||(mapState.activeIds.size<mapData.ids.length&&!mapState.activeIds.has(mapSelectedId))))mapSelectedId=''
+  const filterChanged=filterKey!==mapLastFilterKey
+  if(filterChanged){
+   const hadPrev=mapLastFilterKey!==''
+   mapLastFilterKey=filterKey
+   mapListLimit=60
+   if(shown>0&&shown<mapData.ids.length)mapFitActive()
+   else if(hadPrev&&shown===mapData.ids.length)mapResetCam()
+  }
+  bindMapEvents()
+  updateMapInspector()
+  drawMapCanvas()
  }
- bindMapEvents()
- updateMapInspector()
- drawMapCanvas()
  if(mapState.resizeObs)mapState.resizeObs.disconnect()
  if(window.ResizeObserver&&$('mapCanvas')){
   mapState.resizeObs=new ResizeObserver(()=>scheduleMapDraw())
