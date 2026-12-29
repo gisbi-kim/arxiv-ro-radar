@@ -20,6 +20,7 @@ def get(url):
 def reconcile(category, rows):
     base = 'https://arxiv.org/list/' + category
     have = {(p['id'],p['v']) for p in rows}
+    revised = {(p['id'],p['d']) for p in rows if p['v'] > 1}
     pending = {}
     page = BeautifulSoup(get(base+'/recent?show=2000'), 'html.parser')
     count = 0
@@ -39,6 +40,8 @@ def reconcile(category, rows):
     for dt in latest.select('dt'):
         pid = dt.select_one('a[title="Abstract"]')['id']
         if '(replaced)' in dt.text:
+            if (pid,date) in revised:
+                continue
             primary = dt.find_next_sibling('dd').select_one('.primary-subject').text
             pending[pid] = (date, 'replace' if '('+category+')' in primary else 'replace-cross')
         elif (pid,1) not in have:
@@ -65,3 +68,13 @@ def reconcile(category, rows):
             raise ValueError('Missing Atom results '+str(set(batch)-got))
         print(i+len(batch),flush=True)
     return result
+
+
+def recover(category, rows, rss_has_updates):
+    try:
+        return reconcile(category, rows)
+    except Exception as error:
+        if not rss_has_updates:
+            raise
+        print('::warning::Listing check failed. Saving RSS updates and retrying on the next run:', type(error).__name__)
+        return []
