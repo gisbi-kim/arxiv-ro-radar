@@ -1,7 +1,8 @@
 name: Daily cs.RO radar
 on:
   schedule:
-    - cron: '17 6 * * *'
+    - cron: '17 1,2,3,5,9,17 * * *'
+    - cron: '43 13 * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -15,12 +16,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - name: Read arXiv and retain previous editions
         run: |
+          python3 -m pip install beautifulsoup4==4.13.5
           python3 sync.py || (sleep 30 && python3 sync.py)
           python3 affiliations.py
       - name: Check missing affiliations on PDF first pages
-        if: github.event_name == 'schedule'
+        if: github.event.schedule == '43 13 * * *'
         continue-on-error: true
         timeout-minutes: 18
         run: |

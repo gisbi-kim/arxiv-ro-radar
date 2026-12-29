@@ -41,6 +41,9 @@ def parse(xml):
 if __name__ == '__main__':
     with urllib.request.urlopen('https://rss.arxiv.org/rss/cs.RO',timeout=60) as r:
         feed = parse(r.read())
+    from reconcile import reconcile
+    for paper in reconcile('cs.RO', db):
+        add(paper)
     papers = sorted(db,key=lambda p:(p['d'],p['id'],p['v']),reverse=True)
     assert len(papers)>=39147
     for p in papers:
